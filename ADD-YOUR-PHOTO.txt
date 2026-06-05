@@ -1,0 +1,30 @@
+📸 QUICK PHOTO SETUP
+
+You should now see a placeholder with your initials "SA" in the floating animation!
+
+🔧 TO ADD YOUR ACTUAL PHOTO:
+
+1. SAVE YOUR PHOTO:
+   • Right-click your photo → "Save image as..."
+   • Name it: sheik-profile.jpg
+   • Save in the "images" folder
+
+2. REFRESH BROWSER:
+   • Press F5 or Ctrl+R
+   • Your photo will replace the placeholder automatically!
+
+📁 EXACT LOCATION:
+   portfolio-website/images/sheik-profile.jpg
+
+✨ WHAT YOU'LL SEE:
+   • Placeholder shows "SA" initials with gradient background
+   • Once you add your photo, it replaces the placeholder
+   • All floating animations work with both placeholder and photo
+   • Hover effects and particles work perfectly
+
+🎯 PHOTO SPECS:
+   • Format: JPG or PNG
+   • Size: Any size (will auto-resize)
+   • Name: Must be exactly "sheik-profile.jpg"
+
+The placeholder looks professional too, so your portfolio works great even before adding the photo!

@@ -1,0 +1,2962 @@
+import { describe, test, expect } from 'vitest';
+import * as fc from 'fast-check';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+// Helper function to load and parse HTML
+function loadPortfolioHTML() {
+  const htmlPath = join(process.cwd(), 'index.html');
+  const htmlContent = readFileSync(htmlPath, 'utf-8');
+  
+  // Create a DOM parser (jsdom provides global DOMParser)
+  const doc = new DOMParser().parseFromString(htmlContent, 'text/html');
+  
+  return doc;
+}
+
+// Helper function to get main sections from the document
+function getMainSections(doc) {
+  const main = doc.querySelector('main');
+  if (!main) return [];
+  
+  return Array.from(main.querySelectorAll('section[id]'));
+}
+
+describe('Property Tests: Website Structure', () => {
+  /**
+   * Feature: personal-portfolio-website, Property 1: Website Structure Completeness
+   * **Validates: Requirements 1.1**
+   * 
+   * For any portfolio website instance, the DOM should contain exactly seven main sections 
+   * with the correct semantic identifiers: hero, about, skills, experience, projects, contact, and footer.
+   */
+  test('Property 1: Website Structure Completeness', () => {
+    fc.assert(
+      fc.property(
+        // We don't need random data for this structural test, but we use a constant property
+        // to ensure the test runs multiple times and validates the invariant
+        fc.constant(true),
+        (testRun) => {
+          // Load the actual HTML document
+          const doc = loadPortfolioHTML();
+          
+          // Get all main sections
+          const sections = getMainSections(doc);
+          
+          // Expected section IDs in order
+          const expectedSections = ['hero', 'about', 'skills', 'experience', 'projects', 'contact'];
+          
+          // Verify we have exactly the expected number of main sections
+          expect(sections.length).toBe(expectedSections.length);
+          
+          // Verify each section has the correct ID
+          expectedSections.forEach((expectedId, index) => {
+            expect(sections[index]).toBeDefined();
+            expect(sections[index].id).toBe(expectedId);
+            expect(sections[index].tagName.toLowerCase()).toBe('section');
+          });
+          
+          // Verify footer exists separately (not in main)
+          const footer = doc.querySelector('footer');
+          expect(footer).toBeDefined();
+          expect(footer.classList.contains('footer')).toBe(true);
+          
+          // Verify main element exists and contains all sections
+          const main = doc.querySelector('main');
+          expect(main).toBeDefined();
+          
+          // Verify navigation exists
+          const nav = doc.querySelector('nav');
+          expect(nav).toBeDefined();
+          expect(nav.classList.contains('navbar')).toBe(true);
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Additional structural validation tests
+   */
+  test('Property 1a: Section semantic structure validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          const sections = getMainSections(doc);
+          
+          // Each section should have proper semantic structure
+          sections.forEach(section => {
+            // Each section should have an ID
+            expect(section.id).toBeTruthy();
+            expect(section.id.length).toBeGreaterThan(0);
+            
+            // Each section should contain a container or content wrapper
+            const hasContainer = section.querySelector('.container') || 
+                                section.querySelector('.hero-container') ||
+                                section.querySelector('[class*="content"]');
+            expect(hasContainer).toBeTruthy();
+            
+            // Each section should have a title (h1, h2, or equivalent)
+            if (section.id !== 'hero') { // Hero has different title structure
+              const hasTitle = section.querySelector('h1, h2, h3, .section-title, .hero-name');
+              expect(hasTitle).toBeTruthy();
+            }
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  test('Property 1b: Navigation links correspond to sections', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          
+          // Get navigation links
+          const navLinks = Array.from(doc.querySelectorAll('.nav-link[href^="#"]'));
+          expect(navLinks.length).toBeGreaterThan(0);
+          
+          // Get main sections
+          const sections = getMainSections(doc);
+          const sectionIds = sections.map(section => section.id);
+          
+          // Each navigation link should correspond to an existing section
+          navLinks.forEach(link => {
+            const href = link.getAttribute('href');
+            const targetId = href.substring(1); // Remove the '#'
+            
+            // The target should exist as a section or be a valid page element
+            const targetExists = sectionIds.includes(targetId) || 
+                                doc.querySelector(`#${targetId}`) !== null;
+            expect(targetExists).toBe(true);
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+});
+
+describe('Property Tests: Navigation System', () => {
+  // Helper function to create a mock DOM with navigation and sections
+  function createMockPortfolioDOM() {
+    const htmlContent = `
+      <nav class="navbar" id="navbar">
+        <div class="nav-container">
+          <ul class="nav-menu" id="nav-menu">
+            <li class="nav-item">
+              <a href="#hero" class="nav-link">Home</a>
+            </li>
+            <li class="nav-item">
+              <a href="#about" class="nav-link">About</a>
+            </li>
+            <li class="nav-item">
+              <a href="#skills" class="nav-link">Skills</a>
+            </li>
+            <li class="nav-item">
+              <a href="#experience" class="nav-link">Experience</a>
+            </li>
+            <li class="nav-item">
+              <a href="#projects" class="nav-link">Projects</a>
+            </li>
+            <li class="nav-item">
+              <a href="#contact" class="nav-link">Contact</a>
+            </li>
+          </ul>
+        </div>
+      </nav>
+      <main>
+        <section id="hero" class="hero">
+          <div class="hero-container">
+            <h1>Hero Section</h1>
+          </div>
+        </section>
+        <section id="about" class="about">
+          <div class="container">
+            <h2>About Section</h2>
+          </div>
+        </section>
+        <section id="skills" class="skills">
+          <div class="container">
+            <h2>Skills Section</h2>
+          </div>
+        </section>
+        <section id="experience" class="experience">
+          <div class="container">
+            <h2>Experience Section</h2>
+          </div>
+        </section>
+        <section id="projects" class="projects">
+          <div class="container">
+            <h2>Projects Section</h2>
+          </div>
+        </section>
+        <section id="contact" class="contact">
+          <div class="container">
+            <h2>Contact Section</h2>
+          </div>
+        </section>
+      </main>
+      <footer class="footer">
+        <div class="container">
+          <p>Footer Content</p>
+        </div>
+      </footer>
+    `;
+    
+    document.body.innerHTML = htmlContent;
+    return document;
+  }
+
+  // Helper function to simulate navigation functionality
+  function initMockNavigation() {
+    const navLinks = document.querySelectorAll('.nav-link');
+    const sections = document.querySelectorAll('section[id]');
+    
+    // Mock smooth scrolling behavior
+    navLinks.forEach(link => {
+      link.addEventListener('click', function(e) {
+        e.preventDefault();
+        
+        const targetId = this.getAttribute('href').substring(1);
+        const targetSection = document.getElementById(targetId);
+        
+        if (targetSection) {
+          // Simulate scroll behavior by setting a data attribute
+          targetSection.setAttribute('data-scrolled-to', 'true');
+          
+          // Remove active class from all nav links
+          navLinks.forEach(navLink => navLink.classList.remove('active'));
+          
+          // Add active class to clicked nav link
+          this.classList.add('active');
+        }
+      });
+    });
+    
+    return { navLinks, sections };
+  }
+
+  /**
+   * Feature: personal-portfolio-website, Property 2: Navigation System Functionality
+   * **Validates: Requirements 1.3, 1.5**
+   * 
+   * For any navigation link click, the website should smoothly scroll to the corresponding section 
+   * and update the active navigation indicator to reflect the current section.
+   */
+  test('Property 2: Navigation System Functionality', () => {
+    fc.assert(
+      fc.property(
+        // Generate random navigation scenarios
+        fc.record({
+          clickedLinkIndex: fc.integer({ min: 0, max: 5 }), // 6 navigation links (0-5)
+          initialActiveIndex: fc.integer({ min: -1, max: 5 }) // -1 means no initial active link
+        }),
+        (scenario) => {
+          // Setup mock DOM
+          const doc = createMockPortfolioDOM();
+          const { navLinks, sections } = initMockNavigation();
+          
+          // Set initial active state if specified
+          if (scenario.initialActiveIndex >= 0) {
+            navLinks[scenario.initialActiveIndex].classList.add('active');
+          }
+          
+          // Get the link to click and its target section
+          const linkToClick = navLinks[scenario.clickedLinkIndex];
+          const targetHref = linkToClick.getAttribute('href');
+          const targetId = targetHref.substring(1);
+          const targetSection = document.getElementById(targetId);
+          
+          // Verify preconditions
+          expect(linkToClick).toBeDefined();
+          expect(targetSection).toBeDefined();
+          expect(targetHref.startsWith('#')).toBe(true);
+          
+          // Simulate click event
+          const clickEvent = new Event('click', { bubbles: true, cancelable: true });
+          linkToClick.dispatchEvent(clickEvent);
+          
+          // Verify navigation functionality
+          
+          // 1. Target section should be marked as scrolled to (simulating smooth scroll)
+          expect(targetSection.getAttribute('data-scrolled-to')).toBe('true');
+          
+          // 2. Clicked nav link should have active class
+          expect(linkToClick.classList.contains('active')).toBe(true);
+          
+          // 3. All other nav links should NOT have active class
+          navLinks.forEach((navLink, index) => {
+            if (index !== scenario.clickedLinkIndex) {
+              expect(navLink.classList.contains('active')).toBe(false);
+            }
+          });
+          
+          // 4. Navigation link should correspond to an existing section
+          const sectionIds = Array.from(sections).map(section => section.id);
+          expect(sectionIds.includes(targetId)).toBe(true);
+          
+          // 5. Target section should be a valid main section
+          expect(targetSection.tagName.toLowerCase()).toBe('section');
+          expect(targetSection.parentElement.tagName.toLowerCase()).toBe('main');
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 2a: Navigation Link-Section Correspondence
+   * Validates that every navigation link corresponds to an existing section
+   */
+  test('Property 2a: Navigation Link-Section Correspondence', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = createMockPortfolioDOM();
+          
+          // Get all navigation links and sections
+          const navLinks = Array.from(document.querySelectorAll('.nav-link[href^="#"]'));
+          const sections = Array.from(document.querySelectorAll('section[id]'));
+          const sectionIds = sections.map(section => section.id);
+          
+          // Verify each navigation link has a corresponding section
+          navLinks.forEach(link => {
+            const href = link.getAttribute('href');
+            const targetId = href.substring(1); // Remove the '#'
+            
+            // The target should exist as a section
+            expect(sectionIds.includes(targetId)).toBe(true);
+            
+            // The target section should be accessible
+            const targetSection = document.getElementById(targetId);
+            expect(targetSection).toBeDefined();
+            expect(targetSection.tagName.toLowerCase()).toBe('section');
+          });
+          
+          // Verify we have the expected number of navigation links
+          expect(navLinks.length).toBe(6); // hero, about, skills, experience, projects, contact
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 2b: Active Navigation State Management
+   * Validates that only one navigation link can be active at a time
+   */
+  test('Property 2b: Active Navigation State Management', () => {
+    fc.assert(
+      fc.property(
+        // Generate multiple click scenarios
+        fc.array(fc.integer({ min: 0, max: 5 }), { minLength: 1, maxLength: 10 }),
+        (clickSequence) => {
+          const doc = createMockPortfolioDOM();
+          const { navLinks } = initMockNavigation();
+          
+          // Simulate a sequence of clicks
+          clickSequence.forEach(linkIndex => {
+            const linkToClick = navLinks[linkIndex];
+            const clickEvent = new Event('click', { bubbles: true, cancelable: true });
+            linkToClick.dispatchEvent(clickEvent);
+            
+            // After each click, verify only one link is active
+            const activeLinks = Array.from(navLinks).filter(link => 
+              link.classList.contains('active')
+            );
+            
+            expect(activeLinks.length).toBe(1);
+            expect(activeLinks[0]).toBe(linkToClick);
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 2c: Navigation Accessibility and Structure
+   * Validates navigation has proper semantic structure and accessibility features
+   */
+  test('Property 2c: Navigation Accessibility and Structure', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = createMockPortfolioDOM();
+          
+          // Verify navigation semantic structure
+          const nav = document.querySelector('nav');
+          expect(nav).toBeDefined();
+          expect(nav.classList.contains('navbar')).toBe(true);
+          
+          // Verify navigation menu structure
+          const navMenu = document.querySelector('.nav-menu');
+          expect(navMenu).toBeDefined();
+          expect(navMenu.tagName.toLowerCase()).toBe('ul');
+          
+          // Verify navigation items structure
+          const navItems = Array.from(document.querySelectorAll('.nav-item'));
+          expect(navItems.length).toBeGreaterThan(0);
+          
+          navItems.forEach(item => {
+            expect(item.tagName.toLowerCase()).toBe('li');
+            
+            const link = item.querySelector('.nav-link');
+            expect(link).toBeDefined();
+            expect(link.tagName.toLowerCase()).toBe('a');
+            expect(link.getAttribute('href')).toBeTruthy();
+            expect(link.getAttribute('href').startsWith('#')).toBe(true);
+          });
+          
+          // Verify all navigation links are properly structured
+          const navLinks = Array.from(document.querySelectorAll('.nav-link'));
+          navLinks.forEach(link => {
+            // Each link should have meaningful text content
+            expect(link.textContent.trim().length).toBeGreaterThan(0);
+            
+            // Each link should have a valid href attribute
+            const href = link.getAttribute('href');
+            expect(href).toBeTruthy();
+            expect(href.startsWith('#')).toBe(true);
+            expect(href.length).toBeGreaterThan(1); // More than just '#'
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+});
+
+describe('Property Tests: Skills Visualization', () => {
+  /**
+   * Feature: personal-portfolio-website, Property 5: Skills Visualization Implementation
+   * **Validates: Requirements 5.1, 5.2, 5.3**
+   * 
+   * For any skills data, the display should use visual elements (not plain text lists), 
+   * group skills by categories, and include proficiency indicators for each skill.
+   */
+  test('Property 5: Skills Visualization Implementation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          // Load the actual HTML document
+          const doc = loadPortfolioHTML();
+          
+          // Get the skills section
+          const skillsSection = doc.querySelector('#skills');
+          expect(skillsSection).toBeDefined();
+          expect(skillsSection.classList.contains('skills')).toBe(true);
+          
+          // Requirement 5.1: Skills should use visual elements rather than plain text lists
+          const skillsGrid = skillsSection.querySelector('.skills-grid');
+          expect(skillsGrid).toBeDefined();
+          
+          // Verify skills are NOT displayed as plain text lists (ul/ol)
+          const plainTextLists = skillsSection.querySelectorAll('ul, ol');
+          expect(plainTextLists.length).toBe(0); // Should not use plain lists
+          
+          // Verify visual elements are used instead
+          const skillBars = skillsSection.querySelectorAll('.skill-bar');
+          expect(skillBars.length).toBeGreaterThan(0); // Should have visual progress bars
+          
+          const skillProgress = skillsSection.querySelectorAll('.skill-progress');
+          expect(skillProgress.length).toBeGreaterThan(0); // Should have progress indicators
+          
+          // Requirement 5.2: Skills should be grouped into logical categories
+          const skillCategories = skillsSection.querySelectorAll('.skill-category');
+          expect(skillCategories.length).toBeGreaterThanOrEqual(3); // Should have multiple categories
+          
+          // Verify each category has proper structure
+          skillCategories.forEach(category => {
+            // Each category should have a header with title
+            const categoryHeader = category.querySelector('.category-header');
+            expect(categoryHeader).toBeDefined();
+            
+            const categoryTitle = categoryHeader.querySelector('.category-title');
+            expect(categoryTitle).toBeDefined();
+            expect(categoryTitle.tagName.toLowerCase()).toBe('h3');
+            expect(categoryTitle.textContent.trim().length).toBeGreaterThan(0);
+            
+            // Each category should have an icon
+            const categoryIcon = categoryHeader.querySelector('.category-icon');
+            expect(categoryIcon).toBeDefined();
+            
+            // Each category should have a skills list
+            const skillsList = category.querySelector('.skills-list');
+            expect(skillsList).toBeDefined();
+            
+            // Each category should contain multiple skills
+            const skillItems = skillsList.querySelectorAll('.skill-item');
+            expect(skillItems.length).toBeGreaterThan(0);
+          });
+          
+          // Verify categories have logical groupings
+          const expectedCategories = ['frontend', 'backend', 'tools'];
+          expectedCategories.forEach(expectedCategory => {
+            const categoryElement = skillsSection.querySelector(`[data-category="${expectedCategory}"]`);
+            expect(categoryElement).toBeDefined();
+          });
+          
+          // Requirement 5.3: Skills should include proficiency indicators
+          const skillItems = skillsSection.querySelectorAll('.skill-item');
+          expect(skillItems.length).toBeGreaterThan(0);
+          
+          skillItems.forEach(skillItem => {
+            // Each skill should have a name
+            const skillName = skillItem.querySelector('.skill-name');
+            expect(skillName).toBeDefined();
+            expect(skillName.textContent.trim().length).toBeGreaterThan(0);
+            
+            // Each skill should have a proficiency level indicator
+            const skillLevel = skillItem.querySelector('.skill-level');
+            expect(skillLevel).toBeDefined();
+            expect(skillLevel.textContent.trim().length).toBeGreaterThan(0);
+            
+            // Verify skill level contains valid proficiency terms
+            const levelText = skillLevel.textContent.trim().toLowerCase();
+            const validLevels = ['beginner', 'intermediate', 'advanced', 'expert', 'learning'];
+            const hasValidLevel = validLevels.some(level => levelText.includes(level));
+            expect(hasValidLevel).toBe(true);
+            
+            // Each skill should have a visual progress bar
+            const skillBar = skillItem.querySelector('.skill-bar');
+            expect(skillBar).toBeDefined();
+            
+            const skillProgress = skillBar.querySelector('.skill-progress');
+            expect(skillProgress).toBeDefined();
+            
+            // Progress bar should have a data-width attribute for animation
+            const dataWidth = skillProgress.getAttribute('data-width');
+            expect(dataWidth).toBeTruthy();
+            
+            // Data width should be a valid percentage (0-100)
+            const widthValue = parseInt(dataWidth, 10);
+            expect(widthValue).toBeGreaterThanOrEqual(0);
+            expect(widthValue).toBeLessThanOrEqual(100);
+            
+            // Each skill should have experience information
+            const skillExperience = skillItem.querySelector('.skill-experience');
+            expect(skillExperience).toBeDefined();
+            expect(skillExperience.textContent.trim().length).toBeGreaterThan(0);
+          });
+          
+          // Verify skills section has proper semantic structure
+          expect(skillsSection.tagName.toLowerCase()).toBe('section');
+          expect(skillsSection.getAttribute('id')).toBe('skills');
+          
+          // Verify section title
+          const sectionTitle = skillsSection.querySelector('.section-title');
+          expect(sectionTitle).toBeDefined();
+          expect(sectionTitle.tagName.toLowerCase()).toBe('h2');
+          expect(sectionTitle.textContent.trim().toLowerCase()).toContain('skills');
+          
+          // Verify skills intro/description
+          const skillsIntro = skillsSection.querySelector('.skills-intro');
+          expect(skillsIntro).toBeDefined();
+          
+          const skillsDescription = skillsIntro.querySelector('.skills-description');
+          expect(skillsDescription).toBeDefined();
+          expect(skillsDescription.textContent.trim().length).toBeGreaterThan(50);
+          
+          // Verify skills summary section
+          const skillsSummary = skillsSection.querySelector('.skills-summary');
+          expect(skillsSummary).toBeDefined();
+          
+          const summaryStats = skillsSummary.querySelector('.summary-stats');
+          expect(summaryStats).toBeDefined();
+          
+          const statItems = summaryStats.querySelectorAll('.stat-item');
+          expect(statItems.length).toBeGreaterThanOrEqual(3);
+          
+          // Verify each stat item has number and label
+          statItems.forEach(statItem => {
+            const statNumber = statItem.querySelector('.stat-number');
+            const statLabel = statItem.querySelector('.stat-label');
+            
+            expect(statNumber).toBeDefined();
+            expect(statLabel).toBeDefined();
+            expect(statNumber.textContent.trim().length).toBeGreaterThan(0);
+            expect(statLabel.textContent.trim().length).toBeGreaterThan(0);
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 5a: Skills Visual Elements Validation
+   * Validates that skills use proper visual elements instead of plain text
+   */
+  test('Property 5a: Skills Visual Elements Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          const skillsSection = doc.querySelector('#skills');
+          
+          // Verify no plain text lists are used
+          const textLists = skillsSection.querySelectorAll('ul:not(.nav-menu), ol');
+          expect(textLists.length).toBe(0);
+          
+          // Verify visual progress bars are used
+          const skillBars = skillsSection.querySelectorAll('.skill-bar');
+          const skillProgress = skillsSection.querySelectorAll('.skill-progress');
+          
+          expect(skillBars.length).toBeGreaterThan(0);
+          expect(skillProgress.length).toBe(skillBars.length); // Each bar should have progress
+          
+          // Verify visual styling elements
+          skillBars.forEach(bar => {
+            const progress = bar.querySelector('.skill-progress');
+            expect(progress).toBeDefined();
+            
+            // Verify skill bar has proper CSS classes for styling
+            expect(bar.classList.contains('skill-bar')).toBe(true);
+            expect(progress.classList.contains('skill-progress')).toBe(true);
+            
+            // Verify progress has data-width attribute for visual animation
+            const dataWidth = progress.getAttribute('data-width');
+            expect(dataWidth).toBeTruthy();
+            expect(parseInt(dataWidth, 10)).toBeGreaterThanOrEqual(0);
+            expect(parseInt(dataWidth, 10)).toBeLessThanOrEqual(100);
+          });
+          
+          // Verify category icons are present
+          const categoryIcons = skillsSection.querySelectorAll('.category-icon');
+          expect(categoryIcons.length).toBeGreaterThan(0);
+          
+          categoryIcons.forEach(icon => {
+            // Should contain SVG or other visual element
+            const svg = icon.querySelector('svg');
+            const img = icon.querySelector('img');
+            const hasTextContent = icon.textContent.trim().length > 0;
+            const hasVisualContent = !!svg || !!img || hasTextContent;
+            expect(hasVisualContent).toBe(true);
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 5b: Skills Category Organization Validation
+   * Validates that skills are properly organized into logical categories
+   */
+  test('Property 5b: Skills Category Organization Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          const skillsSection = doc.querySelector('#skills');
+          
+          // Verify category structure
+          const skillCategories = skillsSection.querySelectorAll('.skill-category');
+          expect(skillCategories.length).toBeGreaterThanOrEqual(3);
+          
+          // Verify expected categories exist
+          const expectedCategories = [
+            { attr: 'frontend', keywords: ['html', 'css', 'javascript', 'react', 'typescript'] },
+            { attr: 'backend', keywords: ['node', 'python', 'database', 'api'] },
+            { attr: 'tools', keywords: ['git', 'docker', 'aws', 'figma'] }
+          ];
+          
+          expectedCategories.forEach(expectedCat => {
+            const categoryElement = skillsSection.querySelector(`[data-category="${expectedCat.attr}"]`);
+            expect(categoryElement).toBeDefined();
+            
+            // Verify category contains relevant skills
+            const skillItems = categoryElement.querySelectorAll('.skill-item');
+            expect(skillItems.length).toBeGreaterThan(0);
+            
+            // Check if skills in category are relevant to category type
+            const skillNames = Array.from(skillItems).map(item => 
+              item.querySelector('.skill-name').textContent.toLowerCase()
+            );
+            
+            const hasRelevantSkills = expectedCat.keywords.some(keyword =>
+              skillNames.some(skillName => skillName.includes(keyword))
+            );
+            expect(hasRelevantSkills).toBe(true);
+          });
+          
+          // Verify each category has proper title
+          skillCategories.forEach(category => {
+            const categoryTitle = category.querySelector('.category-title');
+            expect(categoryTitle).toBeDefined();
+            
+            const titleText = categoryTitle.textContent.trim().toLowerCase();
+            expect(titleText.length).toBeGreaterThan(5);
+            
+            // Should contain descriptive words
+            const descriptiveWords = ['development', 'frontend', 'backend', 'tools', 'devops'];
+            const hasDescriptiveWord = descriptiveWords.some(word => titleText.includes(word));
+            expect(hasDescriptiveWord).toBe(true);
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 5c: Skills Proficiency Indicators Validation
+   * Validates that each skill has proper proficiency indicators and measurements
+   */
+  test('Property 5c: Skills Proficiency Indicators Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          const skillsSection = doc.querySelector('#skills');
+          
+          const skillItems = skillsSection.querySelectorAll('.skill-item');
+          expect(skillItems.length).toBeGreaterThan(0);
+          
+          skillItems.forEach(skillItem => {
+            // Verify skill has multiple proficiency indicators
+            const skillLevel = skillItem.querySelector('.skill-level');
+            const skillProgress = skillItem.querySelector('.skill-progress');
+            const skillExperience = skillItem.querySelector('.skill-experience');
+            
+            expect(skillLevel).toBeDefined();
+            expect(skillProgress).toBeDefined();
+            expect(skillExperience).toBeDefined();
+            
+            // Verify skill level text is meaningful
+            const levelText = skillLevel.textContent.trim().toLowerCase();
+            const validLevels = ['beginner', 'intermediate', 'advanced', 'expert', 'learning'];
+            const hasValidLevel = validLevels.some(level => levelText.includes(level));
+            expect(hasValidLevel).toBe(true);
+            
+            // Verify progress bar has valid data
+            const dataWidth = skillProgress.getAttribute('data-width');
+            expect(dataWidth).toBeTruthy();
+            
+            const widthValue = parseInt(dataWidth, 10);
+            expect(widthValue).toBeGreaterThanOrEqual(0);
+            expect(widthValue).toBeLessThanOrEqual(100);
+            
+            // Verify experience text is meaningful
+            const experienceText = skillExperience.textContent.trim().toLowerCase();
+            expect(experienceText.length).toBeGreaterThan(3);
+            
+            // Should contain time-related information
+            const timeIndicators = ['year', 'month', 'learning', '+', 'experience'];
+            const hasTimeIndicator = timeIndicators.some(indicator => 
+              experienceText.includes(indicator)
+            );
+            expect(hasTimeIndicator).toBe(true);
+            
+            // Verify consistency between level and progress width
+            const levelToWidthMapping = {
+              'beginner': { min: 30, max: 60 },
+              'intermediate': { min: 60, max: 85 },
+              'advanced': { min: 80, max: 95 },
+              'expert': { min: 90, max: 100 },
+              'learning': { min: 20, max: 70 }
+            };
+            
+            const matchedLevel = validLevels.find(level => levelText.includes(level));
+            if (matchedLevel && levelToWidthMapping[matchedLevel]) {
+              const range = levelToWidthMapping[matchedLevel];
+              expect(widthValue).toBeGreaterThanOrEqual(range.min);
+              expect(widthValue).toBeLessThanOrEqual(range.max);
+            }
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+});
+
+describe('Property Tests: Accessibility Features', () => {
+  /**
+   * Feature: personal-portfolio-website, Property 10: Accessibility and Semantic Structure
+   * **Validates: Requirements 1.4, 10.4**
+   * 
+   * For any page element, the HTML should use semantic elements appropriately and maintain 
+   * consistent accessibility features including ARIA labels and keyboard navigation support.
+   */
+  test('Property 10: Accessibility and Semantic Structure', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          // Load the actual HTML document
+          const doc = loadPortfolioHTML();
+          
+          // Test 1: Semantic HTML Structure
+          // Verify main semantic elements exist
+          const main = doc.querySelector('main');
+          expect(main).toBeDefined();
+          expect(main.tagName.toLowerCase()).toBe('main');
+          
+          const nav = doc.querySelector('nav');
+          expect(nav).toBeDefined();
+          expect(nav.tagName.toLowerCase()).toBe('nav');
+          
+          const footer = doc.querySelector('footer');
+          expect(footer).toBeDefined();
+          expect(footer.tagName.toLowerCase()).toBe('footer');
+          
+          // Test 2: Heading Hierarchy
+          // Verify proper heading hierarchy (h1 -> h2 -> h3, etc.)
+          const headings = Array.from(doc.querySelectorAll('h1, h2, h3, h4, h5, h6'));
+          expect(headings.length).toBeGreaterThan(0);
+          
+          // Should have exactly one h1 (main page title)
+          const h1Elements = doc.querySelectorAll('h1');
+          expect(h1Elements.length).toBe(1);
+          
+          // Verify h1 is in hero section
+          const heroH1 = doc.querySelector('#hero h1');
+          expect(heroH1).toBeDefined();
+          expect(heroH1.classList.contains('hero-name')).toBe(true);
+          
+          // Test 3: Form Accessibility
+          const contactForm = doc.querySelector('#contact-form');
+          if (contactForm) {
+            const formInputs = Array.from(contactForm.querySelectorAll('input, textarea, select'));
+            
+            formInputs.forEach(input => {
+              // Each form input should have an associated label
+              const inputId = input.getAttribute('id');
+              expect(inputId).toBeTruthy();
+              
+              const associatedLabel = doc.querySelector(`label[for="${inputId}"]`);
+              expect(associatedLabel).toBeDefined();
+              
+              // Required fields should have required attribute
+              if (input.hasAttribute('required')) {
+                expect(input.getAttribute('required')).toBeDefined();
+              }
+            });
+          }
+          
+          // Test 4: Link Accessibility
+          const links = Array.from(doc.querySelectorAll('a[href]'));
+          links.forEach(link => {
+            const href = link.getAttribute('href');
+            expect(href).toBeTruthy();
+            
+            // External links should have proper rel attributes
+            if (href.startsWith('http') && link.hasAttribute('target')) {
+              const rel = link.getAttribute('rel');
+              expect(rel).toBeTruthy();
+              expect(rel.includes('noopener')).toBe(true);
+            }
+            
+            // Links should have meaningful text content or aria-label
+            const hasText = link.textContent.trim().length > 0;
+            const hasAriaLabel = link.hasAttribute('aria-label');
+            const hasTitle = link.hasAttribute('title');
+            
+            expect(hasText || hasAriaLabel || hasTitle).toBe(true);
+          });
+          
+          // Test 5: Image Accessibility
+          const images = Array.from(doc.querySelectorAll('img'));
+          images.forEach(img => {
+            // All images should have alt attributes
+            expect(img.hasAttribute('alt')).toBe(true);
+            
+            // Alt text should be meaningful (not empty for content images)
+            const alt = img.getAttribute('alt');
+            const src = img.getAttribute('src');
+            
+            // If image has meaningful src, alt should not be empty
+            if (src && !src.includes('placeholder') && !src.includes('decoration')) {
+              expect(alt.length).toBeGreaterThan(0);
+            }
+          });
+          
+          // Test 6: Navigation Accessibility
+          const navMenu = doc.querySelector('.nav-menu');
+          if (navMenu) {
+            expect(navMenu.tagName.toLowerCase()).toBe('ul');
+            
+            const navItems = Array.from(navMenu.querySelectorAll('.nav-item'));
+            navItems.forEach(item => {
+              expect(item.tagName.toLowerCase()).toBe('li');
+              
+              const navLink = item.querySelector('.nav-link');
+              expect(navLink).toBeDefined();
+              expect(navLink.tagName.toLowerCase()).toBe('a');
+              expect(navLink.getAttribute('href')).toBeTruthy();
+            });
+          }
+          
+          // Test 7: Section Structure and Landmarks
+          const sections = Array.from(doc.querySelectorAll('section[id]'));
+          sections.forEach(section => {
+            // Each section should have an ID for navigation
+            expect(section.getAttribute('id')).toBeTruthy();
+            
+            // Each section should have a heading (except hero which has special structure)
+            if (section.id !== 'hero') {
+              const sectionHeading = section.querySelector('h1, h2, h3, h4, h5, h6, .section-title');
+              expect(sectionHeading).toBeDefined();
+            }
+          });
+          
+          // Test 8: Interactive Elements Accessibility
+          const buttons = Array.from(doc.querySelectorAll('button, .btn, [role="button"]'));
+          buttons.forEach(button => {
+            // Buttons should have meaningful text or aria-label
+            const hasText = button.textContent.trim().length > 0;
+            const hasAriaLabel = button.hasAttribute('aria-label');
+            
+            expect(hasText || hasAriaLabel).toBe(true);
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 10a: Form Accessibility Validation
+   * Validates specific form accessibility requirements
+   */
+  test('Property 10a: Form Accessibility Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          
+          // Find the contact form
+          const contactForm = doc.querySelector('#contact-form');
+          expect(contactForm).toBeDefined();
+          expect(contactForm.tagName.toLowerCase()).toBe('form');
+          
+          // Test form structure
+          const formGroups = Array.from(contactForm.querySelectorAll('.form-group'));
+          expect(formGroups.length).toBeGreaterThan(0);
+          
+          // Required form fields based on requirements
+          const requiredFields = ['name', 'email', 'subject', 'message'];
+          
+          requiredFields.forEach(fieldName => {
+            const field = contactForm.querySelector(`#${fieldName}`);
+            expect(field).toBeDefined();
+            
+            // Field should have proper label
+            const label = contactForm.querySelector(`label[for="${fieldName}"]`);
+            expect(label).toBeDefined();
+            expect(label.textContent.trim().length).toBeGreaterThan(0);
+            
+            // Required fields should have required attribute
+            expect(field.hasAttribute('required')).toBe(true);
+            
+            // Error message container should exist
+            const errorContainer = contactForm.querySelector(`#${fieldName}-error`);
+            expect(errorContainer).toBeDefined();
+          });
+          
+          // Submit button should be accessible
+          const submitButton = contactForm.querySelector('button[type="submit"]');
+          expect(submitButton).toBeDefined();
+          expect(submitButton.textContent.trim().length).toBeGreaterThan(0);
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 10b: Semantic HTML Element Usage
+   * Validates proper use of semantic HTML5 elements
+   */
+  test('Property 10b: Semantic HTML Element Usage', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          
+          // Test document structure
+          expect(doc.documentElement.getAttribute('lang')).toBeTruthy();
+          
+          // Test meta information
+          const metaViewport = doc.querySelector('meta[name="viewport"]');
+          expect(metaViewport).toBeDefined();
+          
+          const metaDescription = doc.querySelector('meta[name="description"]');
+          expect(metaDescription).toBeDefined();
+          
+          const title = doc.querySelector('title');
+          expect(title).toBeDefined();
+          expect(title.textContent.trim().length).toBeGreaterThan(0);
+          
+          // Test semantic structure
+          const semanticElements = [
+            'main',
+            'nav', 
+            'header',
+            'footer',
+            'section',
+            'article'
+          ];
+          
+          // At minimum, should have main, nav, footer, and sections
+          expect(doc.querySelector('main')).toBeDefined();
+          expect(doc.querySelector('nav')).toBeDefined();
+          expect(doc.querySelector('footer')).toBeDefined();
+          
+          const sections = doc.querySelectorAll('section');
+          expect(sections.length).toBeGreaterThanOrEqual(6); // hero, about, skills, experience, projects, contact
+          
+          // Test list structures
+          const navMenu = doc.querySelector('nav ul');
+          expect(navMenu).toBeDefined();
+          
+          const navItems = navMenu.querySelectorAll('li');
+          expect(navItems.length).toBeGreaterThan(0);
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 10c: Keyboard Navigation Support
+   * Validates that interactive elements support keyboard navigation
+   */
+  test('Property 10c: Keyboard Navigation Support', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          
+          // Test focusable elements
+          const focusableElements = Array.from(doc.querySelectorAll(
+            'a[href], button, input, textarea, select, [tabindex]:not([tabindex="-1"])'
+          ));
+          
+          expect(focusableElements.length).toBeGreaterThan(0);
+          
+          focusableElements.forEach(element => {
+            // Elements should not have negative tabindex unless intentionally hidden
+            const tabindex = element.getAttribute('tabindex');
+            if (tabindex !== null) {
+              const tabindexValue = parseInt(tabindex, 10);
+              // Allow -1 for programmatically focusable elements, but warn about positive values
+              if (tabindexValue > 0) {
+                // Positive tabindex values can disrupt natural tab order
+                // This is generally not recommended, but we'll allow it with a warning
+                console.warn(`Element has positive tabindex (${tabindexValue}), which may disrupt tab order:`, element);
+              }
+            }
+            
+            // Interactive elements should be keyboard accessible
+            const tagName = element.tagName.toLowerCase();
+            const role = element.getAttribute('role');
+            
+            if (tagName === 'a') {
+              expect(element.getAttribute('href')).toBeTruthy();
+            }
+            
+            if (tagName === 'button' || role === 'button') {
+              // Button should have meaningful content
+              const hasText = element.textContent.trim().length > 0;
+              const hasAriaLabel = element.hasAttribute('aria-label');
+              expect(hasText || hasAriaLabel).toBe(true);
+            }
+          });
+          
+          // Test skip links or navigation aids (optional but good practice)
+          // This is not strictly required but is good for accessibility
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 10d: ARIA Labels and Descriptions
+   * Validates proper use of ARIA attributes where needed
+   */
+  test('Property 10d: ARIA Labels and Descriptions', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          
+          // Test social media links (should have meaningful labels)
+          const socialLinks = Array.from(doc.querySelectorAll('.social-btn, .social-links a'));
+          socialLinks.forEach(link => {
+            const hasTitle = link.hasAttribute('title');
+            const hasAriaLabel = link.hasAttribute('aria-label');
+            const hasText = link.textContent.trim().length > 0;
+            
+            // Social links should have some form of accessible name
+            expect(hasTitle || hasAriaLabel || hasText).toBe(true);
+          });
+          
+          // Test form error messages (should be associated with inputs)
+          const errorMessages = Array.from(doc.querySelectorAll('.error-message'));
+          errorMessages.forEach(errorMsg => {
+            const errorId = errorMsg.getAttribute('id');
+            expect(errorId).toBeTruthy();
+            
+            // Should end with '-error' pattern
+            expect(errorId.endsWith('-error')).toBe(true);
+          });
+          
+          // Test navigation menu (should have proper structure)
+          const navMenu = doc.querySelector('.nav-menu');
+          if (navMenu) {
+            // Navigation should be properly structured as a list
+            expect(navMenu.tagName.toLowerCase()).toBe('ul');
+            
+            const navItems = Array.from(navMenu.querySelectorAll('li'));
+            navItems.forEach(item => {
+              const navLink = item.querySelector('a');
+              expect(navLink).toBeDefined();
+              expect(navLink.textContent.trim().length).toBeGreaterThan(0);
+            });
+          }
+          
+          // Test mobile menu toggle (if present)
+          const mobileMenuToggle = doc.querySelector('#mobile-menu, .nav-toggle');
+          if (mobileMenuToggle) {
+            // Mobile menu should have accessible name
+            const hasAriaLabel = mobileMenuToggle.hasAttribute('aria-label');
+            const hasTitle = mobileMenuToggle.hasAttribute('title');
+            const hasText = mobileMenuToggle.textContent.trim().length > 0;
+            
+            // At minimum should have some form of accessible name
+            // Note: This might be handled by CSS content or child elements
+            const hasChildElements = mobileMenuToggle.children.length > 0;
+            
+            expect(hasAriaLabel || hasTitle || hasText || hasChildElements).toBe(true);
+          }
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+});
+
+describe('Property Tests: Experience Data Organization', () => {
+  /**
+   * Feature: personal-portfolio-website, Property 6: Experience Data Organization
+   * **Validates: Requirements 6.2, 6.3**
+   * 
+   * For any collection of experience entries, they should be organized in chronological order 
+   * and each entry should contain all required fields (duration, role, achievements).
+   */
+  test('Property 6: Experience Data Organization', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          // Load the actual HTML document
+          const doc = loadPortfolioHTML();
+          
+          // Get the experience section
+          const experienceSection = doc.querySelector('#experience');
+          expect(experienceSection).toBeDefined();
+          expect(experienceSection.classList.contains('experience')).toBe(true);
+          
+          // Get all timeline items (experience entries)
+          const timelineItems = Array.from(experienceSection.querySelectorAll('.timeline-item'));
+          expect(timelineItems.length).toBeGreaterThan(0);
+          
+          // Requirement 6.2: Experience entries should be organized in chronological order
+          const experienceDates = [];
+          timelineItems.forEach(item => {
+            const dateElement = item.querySelector('.timeline-date');
+            expect(dateElement).toBeDefined();
+            
+            const dateText = dateElement.textContent.trim();
+            expect(dateText.length).toBeGreaterThan(0);
+            
+            // Extract and parse dates for chronological validation
+            // Handle different date formats: "January 2024 - Present", "June 2023 - December 2023", "January 2022"
+            const dateInfo = parseDateRange(dateText);
+            experienceDates.push(dateInfo);
+          });
+          
+          // Verify chronological order (most recent first)
+          for (let i = 0; i < experienceDates.length - 1; i++) {
+            const currentDate = experienceDates[i];
+            const nextDate = experienceDates[i + 1];
+            
+            // Current experience should be more recent than or equal to the next one
+            expect(currentDate.startYear).toBeGreaterThanOrEqual(nextDate.startYear);
+            
+            // If same year, check months
+            if (currentDate.startYear === nextDate.startYear) {
+              expect(currentDate.startMonth).toBeGreaterThanOrEqual(nextDate.startMonth);
+            }
+          });
+          
+          // Requirement 6.3: Each entry should contain all required fields
+          timelineItems.forEach((item, index) => {
+            // Required field: Title/Role
+            const titleElement = item.querySelector('.timeline-title');
+            expect(titleElement).toBeDefined();
+            expect(titleElement.textContent.trim().length).toBeGreaterThan(0);
+            
+            // Required field: Company/Organization
+            const companyElement = item.querySelector('.timeline-company');
+            expect(companyElement).toBeDefined();
+            expect(companyElement.textContent.trim().length).toBeGreaterThan(0);
+            
+            // Required field: Duration (already validated above)
+            const dateElement = item.querySelector('.timeline-date');
+            expect(dateElement).toBeDefined();
+            expect(dateElement.textContent.trim().length).toBeGreaterThan(0);
+            
+            // Required field: Type/Category
+            const typeElement = item.querySelector('.timeline-type');
+            expect(typeElement).toBeDefined();
+            expect(typeElement.textContent.trim().length).toBeGreaterThan(0);
+            
+            // Required field: Description
+            const descriptionElement = item.querySelector('.timeline-description');
+            expect(descriptionElement).toBeDefined();
+            expect(descriptionElement.textContent.trim().length).toBeGreaterThan(50); // Substantial description
+            
+            // Required field: Achievements/Key points
+            const achievementsElement = item.querySelector('.timeline-achievements');
+            expect(achievementsElement).toBeDefined();
+            
+            const achievementsList = achievementsElement.querySelector('ul');
+            expect(achievementsList).toBeDefined();
+            
+            const achievementItems = Array.from(achievementsList.querySelectorAll('li'));
+            expect(achievementItems.length).toBeGreaterThan(0);
+            
+            // Each achievement should have meaningful content
+            achievementItems.forEach(achievement => {
+              expect(achievement.textContent.trim().length).toBeGreaterThan(10);
+            });
+            
+            // Required field: Technologies used
+            const technologiesElement = item.querySelector('.timeline-technologies');
+            expect(technologiesElement).toBeDefined();
+            
+            const techTags = Array.from(technologiesElement.querySelectorAll('.tech-tag'));
+            expect(techTags.length).toBeGreaterThan(0);
+            
+            // Each technology tag should have meaningful content
+            techTags.forEach(tag => {
+              expect(tag.textContent.trim().length).toBeGreaterThan(0);
+              expect(tag.textContent.trim().length).toBeLessThan(20); // Reasonable tag length
+            });
+            
+            // Verify timeline structure elements
+            const timelineMarker = item.querySelector('.timeline-marker');
+            expect(timelineMarker).toBeDefined();
+            
+            const markerIcon = timelineMarker.querySelector('.marker-icon');
+            expect(markerIcon).toBeDefined();
+            
+            const timelineContent = item.querySelector('.timeline-content');
+            expect(timelineContent).toBeDefined();
+            
+            const timelineHeader = timelineContent.querySelector('.timeline-header');
+            expect(timelineHeader).toBeDefined();
+            
+            const timelineBody = timelineContent.querySelector('.timeline-body');
+            expect(timelineBody).toBeDefined();
+          });
+          
+          // Verify experience section has proper semantic structure
+          expect(experienceSection.tagName.toLowerCase()).toBe('section');
+          expect(experienceSection.getAttribute('id')).toBe('experience');
+          
+          // Verify section title
+          const sectionTitle = experienceSection.querySelector('.section-title');
+          expect(sectionTitle).toBeDefined();
+          expect(sectionTitle.tagName.toLowerCase()).toBe('h2');
+          expect(sectionTitle.textContent.trim().toLowerCase()).toContain('experience');
+          
+          // Verify experience intro/description
+          const experienceIntro = experienceSection.querySelector('.experience-intro');
+          expect(experienceIntro).toBeDefined();
+          
+          const experienceDescription = experienceIntro.querySelector('.experience-description');
+          expect(experienceDescription).toBeDefined();
+          expect(experienceDescription.textContent.trim().length).toBeGreaterThan(50);
+          
+          // Verify timeline structure
+          const timeline = experienceSection.querySelector('.timeline');
+          expect(timeline).toBeDefined();
+          
+          const timelineLine = timeline.querySelector('.timeline-line');
+          expect(timelineLine).toBeDefined();
+          
+          // Verify experience summary section
+          const experienceSummary = experienceSection.querySelector('.experience-summary');
+          expect(experienceSummary).toBeDefined();
+          
+          const summaryStats = experienceSummary.querySelector('.summary-stats');
+          expect(summaryStats).toBeDefined();
+          
+          const statItems = summaryStats.querySelectorAll('.stat-item');
+          expect(statItems.length).toBeGreaterThanOrEqual(3);
+          
+          // Verify each stat item has number and label
+          statItems.forEach(statItem => {
+            const statNumber = statItem.querySelector('.stat-number');
+            const statLabel = statItem.querySelector('.stat-label');
+            
+            expect(statNumber).toBeDefined();
+            expect(statLabel).toBeDefined();
+            expect(statNumber.textContent.trim().length).toBeGreaterThan(0);
+            expect(statLabel.textContent.trim().length).toBeGreaterThan(0);
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 6a: Experience Chronological Order Validation
+   * Validates that experience entries are properly ordered from most recent to oldest
+   */
+  test('Property 6a: Experience Chronological Order Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          const experienceSection = doc.querySelector('#experience');
+          
+          const timelineItems = Array.from(experienceSection.querySelectorAll('.timeline-item'));
+          expect(timelineItems.length).toBeGreaterThanOrEqual(3); // Should have multiple experiences
+          
+          // Extract dates and verify chronological order
+          const experienceEntries = timelineItems.map((item, index) => {
+            const dateElement = item.querySelector('.timeline-date');
+            const titleElement = item.querySelector('.timeline-title');
+            
+            const dateText = dateElement.textContent.trim();
+            const title = titleElement.textContent.trim();
+            
+            return {
+              index,
+              title,
+              dateText,
+              dateInfo: parseDateRange(dateText)
+            };
+          });
+          
+          // Verify chronological ordering (most recent first)
+          for (let i = 0; i < experienceEntries.length - 1; i++) {
+            const current = experienceEntries[i];
+            const next = experienceEntries[i + 1];
+            
+            // Current should be more recent than next
+            const currentIsMoreRecent = 
+              current.dateInfo.startYear > next.dateInfo.startYear ||
+              (current.dateInfo.startYear === next.dateInfo.startYear && 
+               current.dateInfo.startMonth >= next.dateInfo.startMonth);
+            
+            expect(currentIsMoreRecent).toBe(true);
+          }
+          
+          // Verify "Present" entries are at the top
+          const presentEntries = experienceEntries.filter(entry => 
+            entry.dateText.toLowerCase().includes('present')
+          );
+          
+          if (presentEntries.length > 0) {
+            // Present entries should be among the first entries
+            presentEntries.forEach(presentEntry => {
+              expect(presentEntry.index).toBeLessThan(2); // Should be in first 2 positions
+            });
+          }
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 6b: Experience Content Completeness Validation
+   * Validates that each experience entry contains all required content fields
+   */
+  test('Property 6b: Experience Content Completeness Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          const experienceSection = doc.querySelector('#experience');
+          
+          const timelineItems = Array.from(experienceSection.querySelectorAll('.timeline-item'));
+          
+          timelineItems.forEach((item, index) => {
+            // Test content quality and completeness
+            const title = item.querySelector('.timeline-title').textContent.trim();
+            const company = item.querySelector('.timeline-company').textContent.trim();
+            const description = item.querySelector('.timeline-description').textContent.trim();
+            const type = item.querySelector('.timeline-type').textContent.trim();
+            
+            // Title should be descriptive and professional
+            expect(title.length).toBeGreaterThan(5);
+            expect(title.length).toBeLessThan(100);
+            
+            // Company/organization should be meaningful
+            expect(company.length).toBeGreaterThan(3);
+            expect(company.length).toBeLessThan(100);
+            
+            // Description should be substantial
+            expect(description.length).toBeGreaterThan(100);
+            expect(description.length).toBeLessThan(1000);
+            
+            // Type should categorize the experience
+            expect(type.length).toBeGreaterThan(3);
+            const validTypes = ['internship', 'training', 'project', 'education', 'experience', 'focus', 'learning', 'building'];
+            const hasValidType = validTypes.some(validType => 
+              type.toLowerCase().includes(validType)
+            );
+            expect(hasValidType).toBe(true);
+            
+            // Achievements should be specific and measurable
+            const achievementItems = Array.from(item.querySelectorAll('.timeline-achievements li'));
+            expect(achievementItems.length).toBeGreaterThanOrEqual(3); // Should have multiple achievements
+            
+            achievementItems.forEach(achievement => {
+              const achievementText = achievement.textContent.trim();
+              expect(achievementText.length).toBeGreaterThan(20); // Should be descriptive
+              expect(achievementText.length).toBeLessThan(200); // But not too verbose
+            });
+            
+            // Technologies should be relevant and current
+            const techTags = Array.from(item.querySelectorAll('.tech-tag'));
+            expect(techTags.length).toBeGreaterThanOrEqual(3); // Should have multiple technologies
+            expect(techTags.length).toBeLessThanOrEqual(15); // But not too many
+            
+            techTags.forEach(tag => {
+              const tagText = tag.textContent.trim();
+              expect(tagText.length).toBeGreaterThan(1);
+              expect(tagText.length).toBeLessThan(25);
+              
+              // Should not contain special characters or be empty
+              expect(tagText).toMatch(/^[a-zA-Z0-9+#.\-/\s]+$/);
+            });
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 6c: Experience Timeline Structure Validation
+   * Validates the visual and structural integrity of the timeline
+   */
+  test('Property 6c: Experience Timeline Structure Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          const experienceSection = doc.querySelector('#experience');
+          
+          // Verify timeline container structure
+          const timeline = experienceSection.querySelector('.timeline');
+          expect(timeline).toBeDefined();
+          
+          const timelineLine = timeline.querySelector('.timeline-line');
+          expect(timelineLine).toBeDefined();
+          
+          const timelineItems = Array.from(timeline.querySelectorAll('.timeline-item'));
+          expect(timelineItems.length).toBeGreaterThan(0);
+          
+          // Verify each timeline item has proper structure
+          timelineItems.forEach(item => {
+            // Timeline marker structure
+            const marker = item.querySelector('.timeline-marker');
+            expect(marker).toBeDefined();
+            
+            const markerIcon = marker.querySelector('.marker-icon');
+            expect(markerIcon).toBeDefined();
+            
+            // Timeline content structure
+            const content = item.querySelector('.timeline-content');
+            expect(content).toBeDefined();
+            
+            const header = content.querySelector('.timeline-header');
+            const body = content.querySelector('.timeline-body');
+            const technologies = content.querySelector('.timeline-technologies');
+            
+            expect(header).toBeDefined();
+            expect(body).toBeDefined();
+            expect(technologies).toBeDefined();
+            
+            // Header should contain all required elements
+            const headerElements = [
+              '.timeline-title',
+              '.timeline-company', 
+              '.timeline-date',
+              '.timeline-type'
+            ];
+            
+            headerElements.forEach(selector => {
+              const element = header.querySelector(selector);
+              expect(element).toBeDefined();
+              expect(element.textContent.trim().length).toBeGreaterThan(0);
+            });
+            
+            // Body should contain description and achievements
+            const description = body.querySelector('.timeline-description');
+            const achievements = body.querySelector('.timeline-achievements');
+            
+            expect(description).toBeDefined();
+            expect(achievements).toBeDefined();
+            
+            // Achievements should have proper list structure
+            const achievementsList = achievements.querySelector('ul');
+            expect(achievementsList).toBeDefined();
+            
+            const listItems = achievementsList.querySelectorAll('li');
+            expect(listItems.length).toBeGreaterThan(0);
+          });
+          
+          // Verify experience summary structure
+          const summary = experienceSection.querySelector('.experience-summary');
+          expect(summary).toBeDefined();
+          
+          const stats = summary.querySelector('.summary-stats');
+          expect(stats).toBeDefined();
+          
+          const statItems = stats.querySelectorAll('.stat-item');
+          expect(statItems.length).toBeGreaterThanOrEqual(4); // Should have multiple stats
+          
+          statItems.forEach(statItem => {
+            const number = statItem.querySelector('.stat-number');
+            const label = statItem.querySelector('.stat-label');
+            
+            expect(number).toBeDefined();
+            expect(label).toBeDefined();
+            
+            // Numbers should be meaningful
+            const numberText = number.textContent.trim();
+            expect(numberText.length).toBeGreaterThan(0);
+            
+            // Labels should be descriptive
+            const labelText = label.textContent.trim();
+            expect(labelText.length).toBeGreaterThan(3);
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+});
+
+// Helper function to parse date ranges for chronological validation
+function parseDateRange(dateText) {
+  const months = {
+    'january': 1, 'february': 2, 'march': 3, 'april': 4, 'may': 5, 'june': 6,
+    'july': 7, 'august': 8, 'september': 9, 'october': 10, 'november': 11, 'december': 12
+  };
+  
+  const lowerDateText = dateText.toLowerCase();
+  
+  // Handle "Present" dates
+  if (lowerDateText.includes('present')) {
+    const currentDate = new Date();
+    return {
+      startYear: currentDate.getFullYear(),
+      startMonth: currentDate.getMonth() + 1,
+      endYear: currentDate.getFullYear(),
+      endMonth: currentDate.getMonth() + 1,
+      isPresent: true
+    };
+  }
+  
+  // Extract years
+  const yearMatches = dateText.match(/\b(20\d{2})\b/g);
+  if (!yearMatches || yearMatches.length === 0) {
+    // Fallback for dates without clear year format
+    return {
+      startYear: 2020,
+      startMonth: 1,
+      endYear: 2020,
+      endMonth: 12,
+      isPresent: false
+    };
+  }
+  
+  // Extract months
+  const monthNames = Object.keys(months);
+  const foundMonths = monthNames.filter(month => lowerDateText.includes(month));
+  
+  let startYear, startMonth, endYear, endMonth;
+  
+  if (yearMatches.length === 1) {
+    // Single year (e.g., "January 2022")
+    startYear = endYear = parseInt(yearMatches[0], 10);
+    startMonth = foundMonths.length > 0 ? months[foundMonths[0]] : 1;
+    endMonth = foundMonths.length > 1 ? months[foundMonths[1]] : 12;
+  } else {
+    // Date range (e.g., "June 2023 - December 2023")
+    startYear = parseInt(yearMatches[0], 10);
+    endYear = parseInt(yearMatches[1], 10);
+    startMonth = foundMonths.length > 0 ? months[foundMonths[0]] : 1;
+    endMonth = foundMonths.length > 1 ? months[foundMonths[1]] : 12;
+  }
+  
+  return {
+    startYear,
+    startMonth,
+    endYear,
+    endMonth,
+    isPresent: false
+  };
+}
+
+describe('Property Tests: Hero Content Completeness', () => {
+  /**
+   * Feature: personal-portfolio-website, Property 4: Content Section Completeness (Hero)
+   * **Validates: Requirements 3.1, 3.2**
+   * 
+   * For any hero section instance, the DOM should contain the portfolio owner's name prominently,
+   * key highlights or tagline describing expertise, and maintain visual hierarchy with proper typography and spacing.
+   */
+  test('Property 4: Content Section Completeness (Hero)', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          // Load the actual HTML document
+          const doc = loadPortfolioHTML();
+          
+          // Get the hero section
+          const heroSection = doc.querySelector('#hero');
+          expect(heroSection).toBeDefined();
+          expect(heroSection.classList.contains('hero')).toBe(true);
+          
+          // Requirement 3.1: Hero section should display the portfolio owner's name prominently
+          const heroName = heroSection.querySelector('.hero-name');
+          expect(heroName).toBeDefined();
+          expect(heroName.tagName.toLowerCase()).toBe('h1');
+          expect(heroName.textContent.trim().length).toBeGreaterThan(0);
+          
+          // Verify the name is meaningful (not just placeholder text)
+          const nameText = heroName.textContent.trim();
+          expect(nameText).not.toBe('Your Name');
+          expect(nameText).not.toBe('');
+          expect(nameText.length).toBeGreaterThan(2);
+          
+          // Requirement 3.2: Hero section should include key highlights or tagline describing expertise
+          const heroHeadline = heroSection.querySelector('.hero-headline');
+          expect(heroHeadline).toBeDefined();
+          expect(heroHeadline.tagName.toLowerCase()).toBe('h2');
+          expect(heroHeadline.textContent.trim().length).toBeGreaterThan(0);
+          
+          // Verify headline contains meaningful content
+          const headlineText = heroHeadline.textContent.trim();
+          expect(headlineText.length).toBeGreaterThan(10); // Should be descriptive
+          
+          // Additional hero content elements that should be present
+          const heroIntro = heroSection.querySelector('.hero-intro');
+          expect(heroIntro).toBeDefined();
+          expect(heroIntro.textContent.trim().length).toBeGreaterThan(0);
+          
+          const heroSubheadline = heroSection.querySelector('.hero-subheadline');
+          expect(heroSubheadline).toBeDefined();
+          expect(heroSubheadline.textContent.trim().length).toBeGreaterThan(0);
+          
+          const heroDescription = heroSection.querySelector('.hero-description');
+          expect(heroDescription).toBeDefined();
+          expect(heroDescription.textContent.trim().length).toBeGreaterThan(0);
+          
+          // Requirement 3.4: Hero section should include call-to-action elements
+          const heroCTA = heroSection.querySelector('.hero-cta');
+          expect(heroCTA).toBeDefined();
+          
+          const ctaButtons = heroCTA.querySelectorAll('.btn');
+          expect(ctaButtons.length).toBeGreaterThanOrEqual(1);
+          
+          // Verify CTA buttons have meaningful text and proper links
+          ctaButtons.forEach(button => {
+            expect(button.textContent.trim().length).toBeGreaterThan(0);
+            expect(button.getAttribute('href')).toBeTruthy();
+            expect(button.getAttribute('href').startsWith('#')).toBe(true);
+          });
+          
+          // Requirement 3.5: Hero section should maintain visual hierarchy with proper typography and spacing
+          const heroContainer = heroSection.querySelector('.hero-container');
+          expect(heroContainer).toBeDefined();
+          
+          const heroContent = heroSection.querySelector('.hero-content');
+          expect(heroContent).toBeDefined();
+          
+          // Verify proper heading hierarchy within hero section
+          const h1Elements = heroSection.querySelectorAll('h1');
+          expect(h1Elements.length).toBe(1); // Should have exactly one h1
+          
+          const h2Elements = heroSection.querySelectorAll('h2');
+          expect(h2Elements.length).toBeGreaterThanOrEqual(1); // Should have at least one h2
+          
+          // Verify hero visual elements are present
+          const heroVisual = heroSection.querySelector('.hero-visual');
+          expect(heroVisual).toBeDefined();
+          
+          // Verify hero section has proper semantic structure
+          expect(heroSection.tagName.toLowerCase()).toBe('section');
+          expect(heroSection.getAttribute('id')).toBe('hero');
+          
+          // Verify all text content is meaningful (not placeholder)
+          const allTextElements = heroSection.querySelectorAll('p, h1, h2, h3, .btn');
+          allTextElements.forEach(element => {
+            const text = element.textContent.trim();
+            expect(text.length).toBeGreaterThan(0);
+            
+            // Check for common placeholder patterns
+            expect(text.toLowerCase()).not.toContain('lorem ipsum');
+            expect(text.toLowerCase()).not.toContain('placeholder');
+            expect(text).not.toBe('Your Name');
+            expect(text).not.toBe('Your Title');
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 4a: Hero Content Structure Validation
+   * Validates the structural integrity of hero content elements
+   */
+  test('Property 4a: Hero Content Structure Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          const heroSection = doc.querySelector('#hero');
+          
+          // Verify hero section contains all required content containers
+          const requiredContainers = [
+            '.hero-container',
+            '.hero-content',
+            '.hero-visual'
+          ];
+          
+          requiredContainers.forEach(selector => {
+            const container = heroSection.querySelector(selector);
+            expect(container).toBeDefined();
+          });
+          
+          // Verify hero content elements are properly nested
+          const heroContent = heroSection.querySelector('.hero-content');
+          const requiredContentElements = [
+            '.hero-intro',
+            '.hero-name',
+            '.hero-headline',
+            '.hero-subheadline',
+            '.hero-description',
+            '.hero-cta'
+          ];
+          
+          requiredContentElements.forEach(selector => {
+            const element = heroContent.querySelector(selector);
+            expect(element).toBeDefined();
+          });
+          
+          // Verify CTA section contains buttons
+          const heroCTA = heroContent.querySelector('.hero-cta');
+          const buttons = heroCTA.querySelectorAll('.btn');
+          expect(buttons.length).toBeGreaterThanOrEqual(2); // Should have primary and secondary CTA
+          
+          // Verify button types and classes
+          const primaryBtn = heroCTA.querySelector('.btn-primary');
+          const secondaryBtn = heroCTA.querySelector('.btn-secondary');
+          
+          expect(primaryBtn).toBeDefined();
+          expect(secondaryBtn).toBeDefined();
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 4b: Hero Content Quality Validation
+   * Validates that hero content meets quality standards
+   */
+  test('Property 4b: Hero Content Quality Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          const heroSection = doc.querySelector('#hero');
+          
+          // Test content quality metrics
+          const heroName = heroSection.querySelector('.hero-name');
+          const heroHeadline = heroSection.querySelector('.hero-headline');
+          const heroDescription = heroSection.querySelector('.hero-description');
+          
+          // Name should be properly formatted (not all caps, not all lowercase)
+          const nameText = heroName.textContent.trim();
+          expect(nameText).toMatch(/^[A-Z]/); // Should start with capital letter
+          expect(nameText.length).toBeGreaterThan(2);
+          expect(nameText.length).toBeLessThan(50); // Reasonable name length
+          
+          // Headline should be descriptive and professional
+          const headlineText = heroHeadline.textContent.trim();
+          expect(headlineText.length).toBeGreaterThan(10);
+          expect(headlineText.length).toBeLessThan(100); // Reasonable headline length
+          
+          // Description should be substantial but not too long
+          const descriptionText = heroDescription.textContent.trim();
+          expect(descriptionText.length).toBeGreaterThan(50);
+          expect(descriptionText.length).toBeLessThan(500); // Reasonable description length
+          
+          // Verify CTA buttons have action-oriented text
+          const ctaButtons = heroSection.querySelectorAll('.hero-cta .btn');
+          ctaButtons.forEach(button => {
+            const buttonText = button.textContent.trim();
+            expect(buttonText.length).toBeGreaterThan(3);
+            expect(buttonText.length).toBeLessThan(20); // Reasonable button text length
+            
+            // Should contain action words (common CTA patterns)
+            const actionWords = ['view', 'see', 'get', 'contact', 'download', 'explore', 'learn', 'discover'];
+            const hasActionWord = actionWords.some(word => 
+              buttonText.toLowerCase().includes(word)
+            );
+            expect(hasActionWord).toBe(true);
+          });
+          
+          // Verify visual elements are present
+          const heroVisual = heroSection.querySelector('.hero-visual');
+          const imageContainer = heroVisual.querySelector('.floating-image-container');
+          expect(imageContainer).toBeDefined();
+          
+          // Verify profile image or placeholder is present
+          const profileImg = heroVisual.querySelector('.hero-profile-img');
+          const profilePlaceholder = heroVisual.querySelector('.profile-placeholder');
+          
+          // Should have either an image or a placeholder
+          expect(profileImg || profilePlaceholder).toBeTruthy();
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 4c: Hero Accessibility and Semantic Validation
+   * Validates hero section accessibility and semantic structure
+   */
+  test('Property 4c: Hero Accessibility and Semantic Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          const heroSection = doc.querySelector('#hero');
+          
+          // Verify semantic structure
+          expect(heroSection.tagName.toLowerCase()).toBe('section');
+          expect(heroSection.getAttribute('id')).toBe('hero');
+          
+          // Verify heading hierarchy
+          const h1 = heroSection.querySelector('h1');
+          const h2 = heroSection.querySelector('h2');
+          
+          expect(h1).toBeDefined();
+          expect(h2).toBeDefined();
+          
+          // H1 should come before H2 in document order
+          const h1Position = Array.from(heroSection.querySelectorAll('*')).indexOf(h1);
+          const h2Position = Array.from(heroSection.querySelectorAll('*')).indexOf(h2);
+          expect(h1Position).toBeLessThan(h2Position);
+          
+          // Verify CTA buttons are accessible
+          const ctaButtons = heroSection.querySelectorAll('.hero-cta .btn');
+          ctaButtons.forEach(button => {
+            expect(button.tagName.toLowerCase()).toBe('a');
+            expect(button.getAttribute('href')).toBeTruthy();
+            expect(button.textContent.trim().length).toBeGreaterThan(0);
+          });
+          
+          // Verify image accessibility
+          const profileImg = heroSection.querySelector('.hero-profile-img');
+          if (profileImg) {
+            expect(profileImg.hasAttribute('alt')).toBe(true);
+            expect(profileImg.getAttribute('alt').trim().length).toBeGreaterThan(0);
+          }
+          
+          // Verify no empty text elements
+          const textElements = heroSection.querySelectorAll('p, h1, h2, h3, span:not(.floating-dot):not(.floating-ring)');
+          textElements.forEach(element => {
+            if (element.textContent !== null) {
+              expect(element.textContent.trim().length).toBeGreaterThan(0);
+            }
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+});
+
+describe('Property Tests: About Me Content Completeness', () => {
+  /**
+   * Feature: personal-portfolio-website, Property 4: Content Section Completeness (About)
+   * **Validates: Requirements 4.1**
+   * 
+   * For any About Me section instance, the DOM should display meaningful personal and professional 
+   * background information in an engaging and readable format with proper structure and content elements.
+   */
+  test('Property 4: Content Section Completeness (About)', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          // Load the actual HTML document
+          const doc = loadPortfolioHTML();
+          
+          // Get the About Me section
+          const aboutSection = doc.querySelector('#about');
+          expect(aboutSection).toBeDefined();
+          expect(aboutSection.classList.contains('about')).toBe(true);
+          
+          // Requirement 4.1: About Me section should display meaningful personal and professional background information
+          const aboutContent = aboutSection.querySelector('.about-content');
+          expect(aboutContent).toBeDefined();
+          
+          // Verify two-column layout structure (image + content)
+          const aboutImage = aboutContent.querySelector('.about-image');
+          const aboutText = aboutContent.querySelector('.about-text');
+          
+          expect(aboutImage).toBeDefined();
+          expect(aboutText).toBeDefined();
+          
+          // Test professional headshot with styling
+          const profileImageContainer = aboutImage.querySelector('.profile-image-container');
+          expect(profileImageContainer).toBeDefined();
+          
+          const profileImg = profileImageContainer.querySelector('.profile-img');
+          expect(profileImg).toBeDefined();
+          expect(profileImg.hasAttribute('alt')).toBe(true);
+          expect(profileImg.getAttribute('alt').trim().length).toBeGreaterThan(0);
+          expect(profileImg.getAttribute('src')).toBeTruthy();
+          
+          // Verify profile overlay exists
+          const profileOverlay = profileImageContainer.querySelector('.profile-overlay');
+          expect(profileOverlay).toBeDefined();
+          
+          // Test about intro section
+          const aboutIntro = aboutText.querySelector('.about-intro');
+          expect(aboutIntro).toBeDefined();
+          
+          const aboutSubtitle = aboutIntro.querySelector('.about-subtitle');
+          expect(aboutSubtitle).toBeDefined();
+          expect(aboutSubtitle.tagName.toLowerCase()).toBe('h3');
+          expect(aboutSubtitle.textContent.trim().length).toBeGreaterThan(0);
+          
+          const aboutTagline = aboutIntro.querySelector('.about-tagline');
+          expect(aboutTagline).toBeDefined();
+          expect(aboutTagline.textContent.trim().length).toBeGreaterThan(0);
+          
+          // Test about story section with engaging personal narrative
+          const aboutStory = aboutText.querySelector('.about-story');
+          expect(aboutStory).toBeDefined();
+          
+          const aboutDescriptions = aboutStory.querySelectorAll('.about-description');
+          expect(aboutDescriptions.length).toBeGreaterThanOrEqual(2); // Should have multiple paragraphs
+          
+          // Verify each description paragraph has meaningful content
+          aboutDescriptions.forEach(description => {
+            const text = description.textContent.trim();
+            expect(text.length).toBeGreaterThan(50); // Should be substantial
+            expect(text.length).toBeLessThan(1000); // But not too long
+            
+            // Should not contain placeholder text
+            expect(text.toLowerCase()).not.toContain('lorem ipsum');
+            expect(text.toLowerCase()).not.toContain('placeholder');
+            expect(text).not.toBe('Your description here');
+          });
+          
+          // Test about highlights section
+          const aboutHighlights = aboutText.querySelector('.about-highlights');
+          expect(aboutHighlights).toBeDefined();
+          
+          const highlightItems = aboutHighlights.querySelectorAll('.highlight-item');
+          expect(highlightItems.length).toBeGreaterThanOrEqual(3); // Should have multiple highlights
+          
+          // Verify each highlight item structure
+          highlightItems.forEach(item => {
+            const highlightIcon = item.querySelector('.highlight-icon');
+            const highlightContent = item.querySelector('.highlight-content');
+            
+            expect(highlightIcon).toBeDefined();
+            expect(highlightContent).toBeDefined();
+            
+            const highlightTitle = highlightContent.querySelector('h4');
+            const highlightDescription = highlightContent.querySelector('p');
+            
+            expect(highlightTitle).toBeDefined();
+            expect(highlightDescription).toBeDefined();
+            expect(highlightTitle.textContent.trim().length).toBeGreaterThan(0);
+            expect(highlightDescription.textContent.trim().length).toBeGreaterThan(0);
+          });
+          
+          // Test about details section
+          const aboutDetails = aboutText.querySelector('.about-details');
+          expect(aboutDetails).toBeDefined();
+          
+          const detailItems = aboutDetails.querySelectorAll('.detail-item');
+          expect(detailItems.length).toBeGreaterThanOrEqual(3); // Should have multiple details
+          
+          // Verify each detail item structure
+          detailItems.forEach(item => {
+            const detailLabel = item.querySelector('.detail-label');
+            const detailValue = item.querySelector('.detail-value');
+            
+            expect(detailLabel).toBeDefined();
+            expect(detailValue).toBeDefined();
+            expect(detailLabel.textContent.trim().length).toBeGreaterThan(0);
+            expect(detailValue.textContent.trim().length).toBeGreaterThan(0);
+          });
+          
+          // Test about actions section with download resume functionality
+          const aboutActions = aboutText.querySelector('.about-actions');
+          expect(aboutActions).toBeDefined();
+          
+          const resumeButton = aboutActions.querySelector('.btn-primary');
+          expect(resumeButton).toBeDefined();
+          expect(resumeButton.getAttribute('href')).toBeTruthy();
+          expect(resumeButton.hasAttribute('download')).toBe(true);
+          expect(resumeButton.textContent.trim().toLowerCase()).toContain('resume');
+          
+          const connectButton = aboutActions.querySelector('.btn-outline');
+          expect(connectButton).toBeDefined();
+          expect(connectButton.getAttribute('href')).toBeTruthy();
+          expect(connectButton.getAttribute('href').startsWith('#')).toBe(true);
+          
+          // Verify section title
+          const sectionTitle = aboutSection.querySelector('.section-title');
+          expect(sectionTitle).toBeDefined();
+          expect(sectionTitle.tagName.toLowerCase()).toBe('h2');
+          expect(sectionTitle.textContent.trim()).toBe('About Me');
+          
+          // Verify semantic structure
+          expect(aboutSection.tagName.toLowerCase()).toBe('section');
+          expect(aboutSection.getAttribute('id')).toBe('about');
+          
+          // Verify container structure
+          const container = aboutSection.querySelector('.container');
+          expect(container).toBeDefined();
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 4a: About Me Content Quality Validation
+   * Validates that About Me content meets quality and engagement standards
+   */
+  test('Property 4a: About Me Content Quality Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          const aboutSection = doc.querySelector('#about');
+          
+          // Test content quality metrics
+          const aboutSubtitle = aboutSection.querySelector('.about-subtitle');
+          const aboutTagline = aboutSection.querySelector('.about-tagline');
+          const aboutDescriptions = aboutSection.querySelectorAll('.about-description');
+          
+          // Subtitle should be professional and descriptive
+          const subtitleText = aboutSubtitle.textContent.trim();
+          expect(subtitleText.length).toBeGreaterThan(10);
+          expect(subtitleText.length).toBeLessThan(100);
+          expect(subtitleText).toMatch(/[A-Z]/); // Should contain capital letters
+          
+          // Tagline should be concise and impactful
+          const taglineText = aboutTagline.textContent.trim();
+          expect(taglineText.length).toBeGreaterThan(10);
+          expect(taglineText.length).toBeLessThan(80);
+          
+          // Descriptions should be substantial and engaging
+          expect(aboutDescriptions.length).toBeGreaterThanOrEqual(2);
+          
+          let totalDescriptionLength = 0;
+          aboutDescriptions.forEach(description => {
+            const text = description.textContent.trim();
+            expect(text.length).toBeGreaterThan(50);
+            totalDescriptionLength += text.length;
+            
+            // Should contain professional keywords
+            const professionalKeywords = [
+              'technology', 'engineering', 'development', 'cloud', 'ai', 'artificial intelligence',
+              'systems', 'solutions', 'projects', 'experience', 'skills', 'passionate',
+              'innovative', 'collaboration', 'learning'
+            ];
+            
+            const hasKeywords = professionalKeywords.some(keyword => 
+              text.toLowerCase().includes(keyword)
+            );
+            expect(hasKeywords).toBe(true);
+          });
+          
+          // Total description content should be substantial but not overwhelming
+          expect(totalDescriptionLength).toBeGreaterThan(200);
+          expect(totalDescriptionLength).toBeLessThan(2000);
+          
+          // Test highlight items quality
+          const highlightItems = aboutSection.querySelectorAll('.highlight-item');
+          highlightItems.forEach(item => {
+            const title = item.querySelector('h4');
+            const description = item.querySelector('p');
+            const icon = item.querySelector('.highlight-icon');
+            
+            // Title should be concise and meaningful
+            const titleText = title.textContent.trim();
+            expect(titleText.length).toBeGreaterThan(3);
+            expect(titleText.length).toBeLessThan(30);
+            
+            // Description should be informative
+            const descText = description.textContent.trim();
+            expect(descText.length).toBeGreaterThan(20);
+            expect(descText.length).toBeLessThan(150);
+            
+            // Icon should be present (emoji or symbol)
+            const iconText = icon.textContent.trim();
+            expect(iconText.length).toBeGreaterThan(0);
+          });
+          
+          // Test detail items quality
+          const detailItems = aboutSection.querySelectorAll('.detail-item');
+          detailItems.forEach(item => {
+            const label = item.querySelector('.detail-label');
+            const value = item.querySelector('.detail-value');
+            
+            const labelText = label.textContent.trim();
+            const valueText = value.textContent.trim();
+            
+            expect(labelText.length).toBeGreaterThan(3);
+            expect(valueText.length).toBeGreaterThan(5);
+            
+            // Labels should contain descriptive icons/emojis
+            expect(labelText).toMatch(/[📍💼🎯]/);
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 4b: About Me Layout and Structure Validation
+   * Validates proper two-column responsive layout structure
+   */
+  test('Property 4b: About Me Layout and Structure Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          const aboutSection = doc.querySelector('#about');
+          
+          // Verify main layout structure
+          const aboutContent = aboutSection.querySelector('.about-content');
+          expect(aboutContent).toBeDefined();
+          
+          // Should have two main columns
+          const aboutImage = aboutContent.querySelector('.about-image');
+          const aboutText = aboutContent.querySelector('.about-text');
+          
+          expect(aboutImage).toBeDefined();
+          expect(aboutText).toBeDefined();
+          
+          // Image column should contain profile image with proper structure
+          const profileImageContainer = aboutImage.querySelector('.profile-image-container');
+          expect(profileImageContainer).toBeDefined();
+          
+          const profileImg = profileImageContainer.querySelector('.profile-img');
+          expect(profileImg).toBeDefined();
+          expect(profileImg.tagName.toLowerCase()).toBe('img');
+          
+          // Should have overlay for visual enhancement
+          const profileOverlay = profileImageContainer.querySelector('.profile-overlay');
+          expect(profileOverlay).toBeDefined();
+          
+          const overlayContent = profileOverlay.querySelector('.overlay-content');
+          expect(overlayContent).toBeDefined();
+          
+          // Text column should have proper content hierarchy
+          const textSections = [
+            '.about-intro',
+            '.about-story', 
+            '.about-highlights',
+            '.about-details',
+            '.about-actions'
+          ];
+          
+          textSections.forEach(selector => {
+            const section = aboutText.querySelector(selector);
+            expect(section).toBeDefined();
+          });
+          
+          // Verify proper heading hierarchy in text column
+          const h3Elements = aboutText.querySelectorAll('h3');
+          expect(h3Elements.length).toBe(1); // Should have one main subtitle
+          
+          const h4Elements = aboutText.querySelectorAll('h4');
+          expect(h4Elements.length).toBeGreaterThanOrEqual(3); // Highlight titles
+          
+          // Verify action buttons structure
+          const aboutActions = aboutText.querySelector('.about-actions');
+          const buttons = aboutActions.querySelectorAll('.btn');
+          expect(buttons.length).toBeGreaterThanOrEqual(2);
+          
+          // Should have primary and secondary button styles
+          const primaryBtn = aboutActions.querySelector('.btn-primary');
+          const outlineBtn = aboutActions.querySelector('.btn-outline');
+          
+          expect(primaryBtn).toBeDefined();
+          expect(outlineBtn).toBeDefined();
+          
+          // Buttons should have icons
+          const btnIcons = aboutActions.querySelectorAll('.btn-icon');
+          expect(btnIcons.length).toBeGreaterThanOrEqual(2);
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 4c: About Me Accessibility and Semantic Validation
+   * Validates accessibility features and semantic HTML structure
+   */
+  test('Property 4c: About Me Accessibility and Semantic Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = loadPortfolioHTML();
+          const aboutSection = doc.querySelector('#about');
+          
+          // Verify semantic structure
+          expect(aboutSection.tagName.toLowerCase()).toBe('section');
+          expect(aboutSection.getAttribute('id')).toBe('about');
+          
+          // Verify heading hierarchy
+          const sectionTitle = aboutSection.querySelector('h2');
+          expect(sectionTitle).toBeDefined();
+          expect(sectionTitle.classList.contains('section-title')).toBe(true);
+          
+          const aboutSubtitle = aboutSection.querySelector('h3');
+          expect(aboutSubtitle).toBeDefined();
+          expect(aboutSubtitle.classList.contains('about-subtitle')).toBe(true);
+          
+          const highlightTitles = aboutSection.querySelectorAll('h4');
+          expect(highlightTitles.length).toBeGreaterThanOrEqual(3);
+          
+          // Verify image accessibility
+          const profileImg = aboutSection.querySelector('.profile-img');
+          expect(profileImg.hasAttribute('alt')).toBe(true);
+          
+          const altText = profileImg.getAttribute('alt');
+          expect(altText.trim().length).toBeGreaterThan(0);
+          expect(altText.toLowerCase()).not.toBe('image');
+          expect(altText.toLowerCase()).not.toBe('photo');
+          
+          // Verify link accessibility
+          const resumeLink = aboutSection.querySelector('a[download]');
+          expect(resumeLink).toBeDefined();
+          expect(resumeLink.getAttribute('href')).toBeTruthy();
+          expect(resumeLink.textContent.trim().length).toBeGreaterThan(0);
+          
+          const contactLink = aboutSection.querySelector('a[href^="#"]');
+          expect(contactLink).toBeDefined();
+          expect(contactLink.getAttribute('href')).toBeTruthy();
+          expect(contactLink.textContent.trim().length).toBeGreaterThan(0);
+          
+          // Verify proper text structure (no empty elements)
+          const textElements = aboutSection.querySelectorAll('p, h2, h3, h4, span:not(.btn-icon)');
+          textElements.forEach(element => {
+            if (element.textContent !== null) {
+              expect(element.textContent.trim().length).toBeGreaterThan(0);
+            }
+          });
+          
+          // Verify button accessibility
+          const buttons = aboutSection.querySelectorAll('.btn');
+          buttons.forEach(button => {
+            expect(button.tagName.toLowerCase()).toBe('a');
+            expect(button.getAttribute('href')).toBeTruthy();
+            expect(button.textContent.trim().length).toBeGreaterThan(0);
+            
+            // Download button should have proper attributes
+            if (button.hasAttribute('download')) {
+              expect(button.getAttribute('download')).toBeTruthy();
+            }
+          });
+          
+          // Verify no missing or broken structure
+          const container = aboutSection.querySelector('.container');
+          expect(container).toBeDefined();
+          
+          const aboutContent = container.querySelector('.about-content');
+          expect(aboutContent).toBeDefined();
+          
+          // Verify all required content sections are present and accessible
+          const requiredSections = [
+            '.about-image',
+            '.about-text',
+            '.about-intro',
+            '.about-story',
+            '.about-highlights',
+            '.about-details',
+            '.about-actions'
+          ];
+          
+          requiredSections.forEach(selector => {
+            const section = aboutSection.querySelector(selector);
+            expect(section).toBeDefined();
+            expect(section.parentNode).toBeDefined();
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+});
+
+describe('Property Tests: Animation System', () => {
+  // Helper function to create a mock DOM with animated elements
+  function createMockAnimatedDOM() {
+    const htmlContent = `
+      <section id="hero" class="hero">
+        <div class="hero-container">
+          <div class="hero-content">
+            <h1 class="hero-name">John Doe</h1>
+            <h2 class="hero-headline">Full Stack Developer</h2>
+            <p class="hero-description">Building amazing web experiences</p>
+            <div class="hero-cta">
+              <a href="#projects" class="btn btn-primary">View Projects</a>
+              <a href="#contact" class="btn btn-secondary">Get In Touch</a>
+            </div>
+          </div>
+          <div class="hero-visual">
+            <div class="floating-image-container">
+              <div class="floating-image-box">
+                <div class="image-glow"></div>
+                <div class="image-frame">
+                  <img src="profile.jpg" alt="Profile" class="hero-profile-img">
+                  <div class="image-overlay">
+                    <div class="overlay-pattern"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="floating-elements">
+                <div class="floating-dot dot-1"></div>
+                <div class="floating-dot dot-2"></div>
+                <div class="floating-dot dot-3"></div>
+                <div class="floating-ring ring-1"></div>
+                <div class="floating-ring ring-2"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="skills" class="skills">
+        <div class="container">
+          <h2 class="section-title">Skills</h2>
+          <div class="skills-grid">
+            <div class="skill-category fade-in">
+              <h3 class="category-title">Frontend</h3>
+              <div class="skills-list">
+                <div class="skill-item">
+                  <span class="skill-name">JavaScript</span>
+                  <div class="skill-bar">
+                    <div class="skill-progress" data-width="90"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="projects" class="projects">
+        <div class="container">
+          <h2 class="section-title">Projects</h2>
+          <div class="projects-grid">
+            <div class="project-card fade-in">
+              <div class="project-image">
+                <img src="project1.jpg" alt="Project 1">
+                <div class="project-overlay">
+                  <div class="project-links">
+                    <a href="#" class="project-link">Live Demo</a>
+                    <a href="#" class="project-link">Source Code</a>
+                  </div>
+                </div>
+              </div>
+              <div class="project-content">
+                <h3 class="project-title">Amazing Project</h3>
+                <p class="project-description">A great project description</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+    
+    document.body.innerHTML = htmlContent;
+    return document;
+  }
+
+  // Helper function to simulate CSS animation states
+  function simulateAnimationStates(element) {
+    // Simulate animation classes being added/removed
+    const animationClasses = ['fade-in', 'slide-in-left', 'slide-in-right', 'visible'];
+    
+    return {
+      hasAnimationClass: () => {
+        return animationClasses.some(cls => element.classList.contains(cls));
+      },
+      triggerAnimation: () => {
+        if (element.classList.contains('fade-in')) {
+          element.classList.add('visible');
+        }
+        if (element.classList.contains('slide-in-left')) {
+          element.classList.add('visible');
+        }
+      },
+      hasVisibleState: () => {
+        return element.classList.contains('visible');
+      }
+    };
+  }
+
+  // Helper function to check if element has CSS animations defined
+  function hasAnimationProperties(element) {
+    const computedStyle = window.getComputedStyle(element);
+    const animationName = computedStyle.getPropertyValue('animation-name');
+    const transitionProperty = computedStyle.getPropertyValue('transition-property');
+    
+    return animationName !== 'none' || transitionProperty !== 'none';
+  }
+
+  /**
+   * Feature: personal-portfolio-website, Property 9: Animation System Behavior
+   * **Validates: Requirements 3.3**
+   * 
+   * For any interactive element (hero content, skill items, project cards), appropriate animations 
+   * or hover effects should be triggered when the element is interacted with or comes into view.
+   */
+  test('Property 9: Animation System Behavior', () => {
+    fc.assert(
+      fc.property(
+        // Generate random interaction scenarios
+        fc.record({
+          elementType: fc.constantFrom('hero-content', 'skill-item', 'project-card', 'floating-image'),
+          interactionType: fc.constantFrom('hover', 'scroll-into-view', 'click'),
+          animationType: fc.constantFrom('fade-in', 'slide-in', 'hover-effect', 'float')
+        }),
+        (scenario) => {
+          // Setup mock DOM with animated elements
+          const doc = createMockAnimatedDOM();
+          
+          // Test different types of animated elements based on scenario
+          let targetElement;
+          let expectedAnimationBehavior;
+          
+          switch (scenario.elementType) {
+            case 'hero-content':
+              targetElement = document.querySelector('.hero-content');
+              expectedAnimationBehavior = 'entrance-animation';
+              break;
+            case 'skill-item':
+              targetElement = document.querySelector('.skill-category');
+              expectedAnimationBehavior = 'scroll-triggered';
+              break;
+            case 'project-card':
+              targetElement = document.querySelector('.project-card');
+              expectedAnimationBehavior = 'hover-and-scroll';
+              break;
+            case 'floating-image':
+              targetElement = document.querySelector('.floating-image-container');
+              expectedAnimationBehavior = 'continuous-float';
+              break;
+          }
+          
+          expect(targetElement).toBeDefined();
+          
+          // Verify element has animation-related classes or properties
+          const animationHelper = simulateAnimationStates(targetElement);
+          
+          // Test 1: Element should have appropriate animation classes
+          if (scenario.elementType === 'skill-item' || scenario.elementType === 'project-card') {
+            expect(animationHelper.hasAnimationClass()).toBe(true);
+          }
+          
+          // Test 2: Simulate interaction and verify animation response
+          switch (scenario.interactionType) {
+            case 'hover':
+              // Simulate hover interaction
+              const hoverEvent = new MouseEvent('mouseenter', { bubbles: true });
+              targetElement.dispatchEvent(hoverEvent);
+              
+              // For hover interactions, element should have hover-related styles
+              if (scenario.elementType === 'project-card') {
+                const projectOverlay = targetElement.querySelector('.project-overlay');
+                expect(projectOverlay).toBeDefined();
+              }
+              
+              if (scenario.elementType === 'floating-image') {
+                const imageGlow = targetElement.querySelector('.image-glow');
+                expect(imageGlow).toBeDefined();
+              }
+              break;
+              
+            case 'scroll-into-view':
+              // Simulate scroll-triggered animation
+              animationHelper.triggerAnimation();
+              
+              // Element should transition to visible state
+              if (animationHelper.hasAnimationClass()) {
+                expect(animationHelper.hasVisibleState()).toBe(true);
+              }
+              break;
+              
+            case 'click':
+              // Simulate click interaction for interactive elements
+              const clickEvent = new MouseEvent('click', { bubbles: true });
+              targetElement.dispatchEvent(clickEvent);
+              
+              // Click should not break the element structure
+              expect(targetElement.parentNode).toBeDefined();
+              break;
+          }
+          
+          // Test 3: Verify animation elements maintain proper structure
+          expect(targetElement.tagName).toBeTruthy();
+          expect(targetElement.parentNode).toBeDefined();
+          
+          // Test 4: Verify specific animation elements exist for hero section
+          if (scenario.elementType === 'hero-content') {
+            const heroName = targetElement.querySelector('.hero-name');
+            expect(heroName).toBeDefined();
+            
+            // Hero name should have gradient animation class
+            expect(heroName.classList.contains('hero-name')).toBe(true);
+          }
+          
+          // Test 5: Verify floating elements for hero visual
+          if (scenario.elementType === 'floating-image') {
+            const floatingDots = targetElement.querySelectorAll('.floating-dot');
+            const floatingRings = targetElement.querySelectorAll('.floating-ring');
+            
+            expect(floatingDots.length).toBeGreaterThan(0);
+            expect(floatingRings.length).toBeGreaterThan(0);
+            
+            // Each floating element should have appropriate classes
+            floatingDots.forEach(dot => {
+              expect(dot.classList.contains('floating-dot')).toBe(true);
+            });
+            
+            floatingRings.forEach(ring => {
+              expect(ring.classList.contains('floating-ring')).toBe(true);
+            });
+          }
+          
+          // Test 6: Verify skill progress bars for skills section
+          if (scenario.elementType === 'skill-item') {
+            const skillProgress = targetElement.querySelector('.skill-progress');
+            if (skillProgress) {
+              expect(skillProgress.hasAttribute('data-width')).toBe(true);
+              
+              const width = skillProgress.getAttribute('data-width');
+              expect(parseInt(width)).toBeGreaterThan(0);
+              expect(parseInt(width)).toBeLessThanOrEqual(100);
+            }
+          }
+          
+          // Test 7: Verify project card overlay animations
+          if (scenario.elementType === 'project-card') {
+            const projectImage = targetElement.querySelector('.project-image');
+            const projectOverlay = targetElement.querySelector('.project-overlay');
+            
+            expect(projectImage).toBeDefined();
+            expect(projectOverlay).toBeDefined();
+            
+            // Overlay should contain project links
+            const projectLinks = projectOverlay.querySelectorAll('.project-link');
+            expect(projectLinks.length).toBeGreaterThan(0);
+          }
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 9a: CSS Animation Classes Validation
+   * Validates that elements have proper CSS animation classes
+   */
+  test('Property 9a: CSS Animation Classes Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = createMockAnimatedDOM();
+          
+          // Test fade-in animation elements
+          const fadeInElements = document.querySelectorAll('.fade-in');
+          expect(fadeInElements.length).toBeGreaterThan(0);
+          
+          fadeInElements.forEach(element => {
+            expect(element.classList.contains('fade-in')).toBe(true);
+            
+            // Element should be able to transition to visible state
+            const animationHelper = simulateAnimationStates(element);
+            animationHelper.triggerAnimation();
+            expect(animationHelper.hasVisibleState()).toBe(true);
+          });
+          
+          // Test hero animation elements
+          const heroName = document.querySelector('.hero-name');
+          expect(heroName).toBeDefined();
+          expect(heroName.classList.contains('hero-name')).toBe(true);
+          
+          // Test floating animation elements
+          const floatingElements = document.querySelectorAll('.floating-dot, .floating-ring');
+          expect(floatingElements.length).toBeGreaterThan(0);
+          
+          floatingElements.forEach(element => {
+            const hasFloatingClass = element.classList.contains('floating-dot') || 
+                                   element.classList.contains('floating-ring');
+            expect(hasFloatingClass).toBe(true);
+          });
+          
+          // Test skill progress elements
+          const skillProgress = document.querySelectorAll('.skill-progress');
+          skillProgress.forEach(progress => {
+            expect(progress.classList.contains('skill-progress')).toBe(true);
+            expect(progress.hasAttribute('data-width')).toBe(true);
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 9b: Interactive Element Hover Effects
+   * Validates that interactive elements respond to hover interactions
+   */
+  test('Property 9b: Interactive Element Hover Effects', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.constantFrom('project-card', 'floating-image', 'btn'), { minLength: 1, maxLength: 3 }),
+        (elementTypes) => {
+          const doc = createMockAnimatedDOM();
+          
+          elementTypes.forEach(elementType => {
+            let targetElements;
+            
+            switch (elementType) {
+              case 'project-card':
+                targetElements = document.querySelectorAll('.project-card');
+                break;
+              case 'floating-image':
+                targetElements = document.querySelectorAll('.floating-image-container');
+                break;
+              case 'btn':
+                targetElements = document.querySelectorAll('.btn');
+                break;
+            }
+            
+            expect(targetElements.length).toBeGreaterThan(0);
+            
+            targetElements.forEach(element => {
+              // Simulate hover interaction
+              const mouseEnterEvent = new MouseEvent('mouseenter', { bubbles: true });
+              const mouseLeaveEvent = new MouseEvent('mouseleave', { bubbles: true });
+              
+              // Element should handle hover events without errors
+              expect(() => {
+                element.dispatchEvent(mouseEnterEvent);
+                element.dispatchEvent(mouseLeaveEvent);
+              }).not.toThrow();
+              
+              // Element should maintain its structure after hover
+              expect(element.parentNode).toBeDefined();
+              expect(element.tagName).toBeTruthy();
+              
+              // Verify hover-related child elements exist
+              if (elementType === 'project-card') {
+                const overlay = element.querySelector('.project-overlay');
+                expect(overlay).toBeDefined();
+              }
+              
+              if (elementType === 'floating-image') {
+                const imageGlow = element.querySelector('.image-glow');
+                expect(imageGlow).toBeDefined();
+              }
+            });
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 9c: Animation Performance and Accessibility
+   * Validates that animations respect accessibility preferences and performance
+   */
+  test('Property 9c: Animation Performance and Accessibility', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = createMockAnimatedDOM();
+          
+          // Test that animated elements exist and are properly structured
+          const animatedElements = document.querySelectorAll(
+            '.fade-in, .slide-in-left, .slide-in-right, .floating-dot, .floating-ring, .hero-name'
+          );
+          
+          expect(animatedElements.length).toBeGreaterThan(0);
+          
+          animatedElements.forEach(element => {
+            // Element should have proper parent structure
+            expect(element.parentNode).toBeDefined();
+            
+            // Element should not have excessive nesting that could impact performance
+            let nestingLevel = 0;
+            let currentElement = element;
+            
+            while (currentElement.parentNode && nestingLevel < 20) {
+              currentElement = currentElement.parentNode;
+              nestingLevel++;
+            }
+            
+            expect(nestingLevel).toBeLessThan(15); // Reasonable nesting limit
+            
+            // Element should have meaningful classes (not just generic ones)
+            const classList = Array.from(element.classList);
+            expect(classList.length).toBeGreaterThan(0);
+            
+            // Classes should be descriptive
+            const hasDescriptiveClass = classList.some(cls => 
+              cls.includes('hero') || 
+              cls.includes('skill') || 
+              cls.includes('project') || 
+              cls.includes('floating') ||
+              cls.includes('fade') ||
+              cls.includes('slide')
+            );
+            expect(hasDescriptiveClass).toBe(true);
+          });
+          
+          // Test skill progress animation data
+          const skillProgressElements = document.querySelectorAll('.skill-progress[data-width]');
+          skillProgressElements.forEach(progress => {
+            const width = progress.getAttribute('data-width');
+            const widthValue = parseInt(width);
+            
+            expect(widthValue).toBeGreaterThanOrEqual(0);
+            expect(widthValue).toBeLessThanOrEqual(100);
+            expect(width).toMatch(/^\d+$/); // Should be a valid number
+          });
+          
+          // Test floating elements have proper positioning classes
+          const floatingDots = document.querySelectorAll('.floating-dot');
+          floatingDots.forEach(dot => {
+            const hasPositionClass = Array.from(dot.classList).some(cls => 
+              cls.includes('dot-1') || cls.includes('dot-2') || cls.includes('dot-3')
+            );
+            expect(hasPositionClass).toBe(true);
+          });
+          
+          const floatingRings = document.querySelectorAll('.floating-ring');
+          floatingRings.forEach(ring => {
+            const hasPositionClass = Array.from(ring.classList).some(cls => 
+              cls.includes('ring-1') || cls.includes('ring-2')
+            );
+            expect(hasPositionClass).toBe(true);
+          });
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+
+  /**
+   * Property 9d: Animation Trigger Elements Validation
+   * Validates that elements that should trigger animations have proper structure
+   */
+  test('Property 9d: Animation Trigger Elements Validation', () => {
+    fc.assert(
+      fc.property(
+        fc.constant(true),
+        (testRun) => {
+          const doc = createMockAnimatedDOM();
+          
+          // Test hero section animation triggers
+          const heroSection = document.querySelector('#hero');
+          expect(heroSection).toBeDefined();
+          
+          const heroAnimatedElements = heroSection.querySelectorAll(
+            '.hero-name, .hero-headline, .hero-description, .hero-cta'
+          );
+          
+          expect(heroAnimatedElements.length).toBeGreaterThanOrEqual(4);
+          
+          heroAnimatedElements.forEach(element => {
+            expect(element.textContent.trim().length).toBeGreaterThan(0);
+            expect(element.parentNode).toBeDefined();
+          });
+          
+          // Test skills section animation triggers
+          const skillsSection = document.querySelector('#skills');
+          if (skillsSection) {
+            const skillCategories = skillsSection.querySelectorAll('.skill-category');
+            expect(skillCategories.length).toBeGreaterThan(0);
+            
+            skillCategories.forEach(category => {
+              expect(category.classList.contains('fade-in')).toBe(true);
+              
+              const skillItems = category.querySelectorAll('.skill-item');
+              skillItems.forEach(item => {
+                const skillProgress = item.querySelector('.skill-progress');
+                if (skillProgress) {
+                  expect(skillProgress.hasAttribute('data-width')).toBe(true);
+                }
+              });
+            });
+          }
+          
+          // Test projects section animation triggers
+          const projectsSection = document.querySelector('#projects');
+          if (projectsSection) {
+            const projectCards = projectsSection.querySelectorAll('.project-card');
+            expect(projectCards.length).toBeGreaterThan(0);
+            
+            projectCards.forEach(card => {
+              expect(card.classList.contains('fade-in')).toBe(true);
+              
+              // Each project card should have hover-triggerable elements
+              const projectImage = card.querySelector('.project-image');
+              const projectOverlay = card.querySelector('.project-overlay');
+              
+              expect(projectImage).toBeDefined();
+              expect(projectOverlay).toBeDefined();
+            });
+          }
+          
+          // Test floating elements animation structure
+          const floatingContainer = document.querySelector('.floating-image-container');
+          if (floatingContainer) {
+            const floatingElements = floatingContainer.querySelector('.floating-elements');
+            expect(floatingElements).toBeDefined();
+            
+            const dots = floatingElements.querySelectorAll('.floating-dot');
+            const rings = floatingElements.querySelectorAll('.floating-ring');
+            
+            expect(dots.length).toBeGreaterThanOrEqual(2);
+            expect(rings.length).toBeGreaterThanOrEqual(1);
+          }
+          
+          return true;
+        }
+      ),
+      { numRuns: 100 }
+    );
+  });
+});

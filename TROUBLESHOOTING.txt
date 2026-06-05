@@ -1,0 +1,49 @@
+🔧 TROUBLESHOOTING PARTICLE EFFECT
+
+If the particle effect is not showing, try these steps:
+
+1. CHECK BROWSER CONSOLE:
+   • Press F12 to open Developer Tools
+   • Go to "Console" tab
+   • Look for any error messages
+   • You should see: "Portfolio JavaScript loaded successfully!"
+
+2. HARD REFRESH:
+   • Press Ctrl+F5 (Windows) or Cmd+Shift+R (Mac)
+   • This clears the browser cache
+   • Wait for page to fully load
+
+3. TEST THE SIMPLE VERSION:
+   • Open "test-particles.html" in your browser
+   • This should show working particles immediately
+   • If this works, the main site should work too
+
+4. CHECK FILE STRUCTURE:
+   Make sure you have:
+   portfolio-website/
+   ├── index.html
+   ├── js/
+   │   ├── main.js
+   │   └── antigravity-effect.js
+   └── css/styles.css
+
+5. BROWSER COMPATIBILITY:
+   • Use Chrome, Firefox, Safari, or Edge
+   • Avoid Internet Explorer
+   • Make sure JavaScript is enabled
+
+6. MOBILE DEVICES:
+   • Effect works on mobile but may be less visible
+   • Try on desktop first to confirm it's working
+
+7. WHAT YOU SHOULD SEE:
+   • Blue particles floating in the hero section
+   • Particles move toward your mouse cursor
+   • Red tint background (temporary for debugging)
+
+8. IF STILL NOT WORKING:
+   • Check if other JavaScript features work (theme toggle, navigation)
+   • Try opening in a different browser
+   • Check if any browser extensions are blocking scripts
+
+The effect should be visible immediately when you refresh the page!

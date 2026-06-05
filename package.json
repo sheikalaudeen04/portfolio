@@ -1,0 +1,17 @@
+{
+  "name": "personal-portfolio-website",
+  "version": "1.0.0",
+  "description": "Personal portfolio website with property-based testing",
+  "main": "index.html",
+  "scripts": {
+    "test": "vitest --run",
+    "test:watch": "vitest",
+    "test:pbt": "vitest --run --reporter=verbose tests/property-tests/"
+  },
+  "devDependencies": {
+    "vitest": "^1.0.0",
+    "jsdom": "^23.0.0",
+    "fast-check": "^3.15.0"
+  },
+  "type": "module"
+}

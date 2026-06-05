@@ -1,0 +1,46 @@
+🌟 HOW TO VIEW YOUR PORTFOLIO WEBSITE 🌟
+
+Your portfolio website is ready! Here's how to view it:
+
+📁 EASIEST METHOD:
+   1. Find the "index.html" file in this folder
+   2. Double-click on it
+   3. It will open in your web browser automatically!
+
+🖱️ ALTERNATIVE METHODS:
+   • Right-click "index.html" → "Open with" → Choose your browser
+   • Drag "index.html" into any open browser window
+   • Double-click "open-portfolio.bat" for automatic opening
+
+✨ NEW FEATURES YOU'LL SEE:
+
+🌓 THEME TOGGLE:
+   • Look for the sliding toggle switch in the top navigation
+   • Slide it to the right (towards the moon) for dark theme
+   • Slide it to the left (towards the sun) for light theme
+   • Your preference is automatically saved!
+   • Smooth sliding animation with visual feedback
+
+🎭 FLOATING IMAGE:
+   • Beautiful animated profile image in the hero section
+   • Hover over it to see enhanced animations
+   • Floating particles and glowing effects
+   • Fully responsive on all devices
+
+📱 RESPONSIVE DESIGN:
+   • Try resizing your browser window
+   • Test on mobile by opening on your phone
+   • Everything adapts perfectly!
+
+🎨 CUSTOMIZATION:
+   • Replace "images/profile.jpg" with your photo
+   • Update text in "index.html" with your information
+   • Add your projects and social media links
+
+🚀 DEPLOYMENT:
+   • Upload all files to any web hosting service
+   • Or use GitHub Pages, Netlify, or Vercel for free hosting
+
+Need help? Check the README.md file for detailed instructions!
+
+Happy coding! 🎉

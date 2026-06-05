@@ -1,0 +1,45 @@
+✨ ANTIGRAVITY PARTICLE EFFECT ADDED!
+
+🎨 WHAT YOU'LL SEE:
+• Beautiful floating particles in the hero section background
+• Particles follow your mouse cursor with magnetic attraction
+• Smooth orbital motion around your cursor
+• Auto-animation when mouse is idle
+• Theme-aware colors that change with dark/light mode
+• Responsive design that works on all devices
+
+🎛️ EFFECT FEATURES:
+• 150 animated particles
+• Magnetic field radius: 100px
+• Ring formation around cursor
+• Wave motion and pulsing effects
+• Smooth interpolation and physics
+• Performance optimized for 60fps
+
+🖱️ INTERACTIVE BEHAVIOR:
+• Move mouse: Particles orbit around cursor
+• Idle mouse: Auto-animation with sine wave patterns
+• Hover effects: Enhanced particle attraction
+• Touch devices: Works with touch input
+
+🎨 VISUAL EFFECTS:
+• Gradient particles with inner glow
+• Opacity based on depth and distance
+• Size scaling based on proximity to cursor
+• Smooth color transitions with theme changes
+• Particle variance for natural movement
+
+⚙️ TECHNICAL DETAILS:
+• Pure JavaScript implementation (no React/Three.js needed)
+• Canvas-based rendering for smooth performance
+• Automatic cleanup and memory management
+• Theme integration with CSS custom properties
+• Mobile-optimized touch handling
+
+🚀 PERFORMANCE:
+• Optimized for 60fps on modern devices
+• Efficient particle system with minimal CPU usage
+• Automatic canvas resizing on window resize
+• Memory-efficient particle recycling
+
+The effect creates a stunning interactive background that makes your portfolio stand out while maintaining excellent performance!
